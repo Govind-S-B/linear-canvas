@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Tldraw,
+  DefaultToolbar,
+  useEditor,
   createShapeId,
   getSnapshot,
   loadSnapshot,
@@ -25,6 +27,14 @@ import {
 } from "./types";
 import { assetUrls } from "./assets";
 const utils = [LinearIssueShapeUtil];
+function CanvasToolbar() {
+  const editor = useEditor();
+  return <div className="canvas-dock">
+    <DefaultToolbar minItems={3} minSizePx={260} />
+    <Minimap editor={editor} dock />
+  </div>;
+}
+const components = { Toolbar: CanvasToolbar };
 export default function App() {
   const [board, setBoard] = useState<Board>();
   const current = useRef<Board>(undefined);
@@ -434,7 +444,7 @@ export default function App() {
         </div>
       )}
       <main>
-        <Tldraw assetUrls={assetUrls} shapeUtils={utils} onMount={mount} />
+        <Tldraw components={components} assetUrls={assetUrls} shapeUtils={utils} onMount={mount} />
         {!board.issues.length && (
           <div className="empty">
             <div className="eyebrow">YOUR ISSUES, YOUR PERSPECTIVE</div>

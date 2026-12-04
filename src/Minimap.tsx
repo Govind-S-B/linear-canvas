@@ -16,7 +16,7 @@ type Gesture = {
   rect: DOMRect;
   pointerId: number;
 };
-export function Minimap({ editor }: { editor: Editor }) {
+export function Minimap({ editor, dock = false }: { editor: Editor; dock?: boolean }) {
   const container = useRef<HTMLElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [frozen, setFrozen] = useState<Projection | null>(null);
@@ -97,6 +97,7 @@ export function Minimap({ editor }: { editor: Editor }) {
     if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
   }
+  if (dock !== state.compact) return null;
   return (
     <section
       ref={container}
