@@ -31,7 +31,7 @@ function CanvasToolbar() {
   const editor = useEditor();
   return <div className="canvas-dock">
     <DefaultToolbar minItems={3} minSizePx={260} />
-    <Minimap editor={editor} dock />
+    <Minimap editor={editor} />
   </div>;
 }
 const components = { Toolbar: CanvasToolbar };
@@ -469,7 +469,6 @@ export default function App() {
         )}
         {editor && (
           <>
-            <Minimap editor={editor} />
             <Inspector
               drafts={drafts}
               setDraft={setDraft}

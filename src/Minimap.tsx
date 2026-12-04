@@ -16,16 +16,14 @@ type Gesture = {
   rect: DOMRect;
   pointerId: number;
 };
-export function Minimap({ editor, dock = false }: { editor: Editor; dock?: boolean }) {
+export function Minimap({ editor }: { editor: Editor }) {
   const container = useRef<HTMLElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [frozen, setFrozen] = useState<Projection | null>(null);
-  const [open, setOpen] = useState<boolean>();
+  const [open, setOpen] = useState(false);
   const state = useValue(
     "minimap",
     () => ({
-      compact: editor.getViewportScreenBounds().w <= 750 ||
-        (window.parent !== window && editor.getViewportScreenBounds().h < 650),
       bounds: editor.getCurrentPageBounds(),
       viewport: editor.getViewportPageBounds(),
       zoom: editor.getZoomLevel(),
@@ -40,10 +38,9 @@ export function Minimap({ editor, dock = false }: { editor: Editor; dock?: boole
     }),
     [editor],
   );
-  const collapsed = !(open ?? !state.compact);
-  useEffect(() => setOpen(undefined), [state.compact]);
+  const collapsed = !open;
   useEffect(() => {
-    if (!state.compact || collapsed) return;
+    if (collapsed) return;
     const dismiss = (event: globalThis.PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -59,7 +56,7 @@ export function Minimap({ editor, dock = false }: { editor: Editor; dock?: boole
       document.removeEventListener("pointerdown", dismiss);
       document.removeEventListener("keydown", escape);
     };
-  }, [state.compact, collapsed]);
+  }, [collapsed]);
   // Anchor to content, not the camera: an accidentally distant viewport must not shrink the board to a dot.
   const bounds = state.bounds ?? state.viewport;
   const projection = frozen ?? mapProjection(bounds);
@@ -97,11 +94,10 @@ export function Minimap({ editor, dock = false }: { editor: Editor; dock?: boole
     if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
   }
-  if (dock !== state.compact) return null;
   return (
     <section
       ref={container}
-      className={"minimap" + (collapsed ? " minimap-collapsed" : "") + (state.compact ? " minimap-compact" : "")}
+      className={"minimap minimap-compact" + (collapsed ? " minimap-collapsed" : "")}
       aria-label="Canvas overview"
     >
       <div className="minimap-heading">
@@ -112,19 +108,18 @@ export function Minimap({ editor, dock = false }: { editor: Editor; dock?: boole
           aria-expanded={!collapsed}
           onClick={() => setOpen(collapsed)}
         >
-          {state.compact ? (
+
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="3" />
               <path d="M7 7h4v3H7zM14 8h3v5h-3zM7 14h5v3H7z" fill="currentColor" stroke="none" />
               <rect x="10" y="11" width="9" height="8" rx="1" />
             </svg>
-          ) : <>Overview <span aria-hidden="true">{collapsed ? "▴" : "▾"}</span></>}
+
         </button>
-        {!state.compact && <span>{Math.round(state.zoom * 100)}%</span>}
       </div>
       {!collapsed && (
         <div className="minimap-content">
-          {state.compact && <div className="minimap-popover-title">Overview <span>{Math.round(state.zoom * 100)}%</span></div>}
+          <div className="minimap-popover-title">Overview <span>{Math.round(state.zoom * 100)}%</span></div>
           <svg
             className="minimap-map"
             aria-label="Navigate canvas overview. Drag the viewport, click to center, or use arrow keys."
