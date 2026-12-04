@@ -620,7 +620,7 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 
 /* Dock to the same right inset as tldraw controls, clear of its bottom toolbar. */
 .minimap-collapsed { width: 148px; }
-.minimap-compact { width: 148px; bottom: 76px; }
+.minimap-compact { width: 44px; height: 44px; padding: 0; right: 12px; bottom: 76px; border-radius: 12px; }
 .minimap-compact .minimap-heading { margin-bottom: 0; gap: 12px; }
 .minimap-compact .minimap-content {
   position: absolute;
@@ -636,3 +636,16 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 @media (min-width: 751px) {
   main:has(.inspector) .minimap { right: 317px; }
 }
+
+.minimap-compact .minimap-toggle {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: #333;
+}
+.minimap-compact .minimap-toggle:hover,
+.minimap-compact .minimap-toggle[aria-expanded="true"] { background: #efeff2; }
+.minimap-popover-title { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #626674; margin-bottom: 10px; }
+.minimap-popover-title span { font-weight: 400; color: #7d8090; }

@@ -106,15 +106,24 @@ export function Minimap({ editor }: { editor: Editor }) {
       <div className="minimap-heading">
         <button
           className="minimap-toggle"
+          aria-label="Overview"
+          title="Overview"
           aria-expanded={!collapsed}
           onClick={() => setOpen(collapsed)}
         >
-          Overview <span aria-hidden="true">{collapsed ? "▴" : "▾"}</span>
+          {state.compact ? (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <path d="M7 7h4v3H7zM14 8h3v5h-3zM7 14h5v3H7z" fill="currentColor" stroke="none" />
+              <rect x="10" y="11" width="9" height="8" rx="1" />
+            </svg>
+          ) : <>Overview <span aria-hidden="true">{collapsed ? "▴" : "▾"}</span></>}
         </button>
-        <span>{Math.round(state.zoom * 100)}%</span>
+        {!state.compact && <span>{Math.round(state.zoom * 100)}%</span>}
       </div>
       {!collapsed && (
         <div className="minimap-content">
+          {state.compact && <div className="minimap-popover-title">Overview <span>{Math.round(state.zoom * 100)}%</span></div>}
           <svg
             className="minimap-map"
             aria-label="Navigate canvas overview. Drag the viewport, click to center, or use arrow keys."
