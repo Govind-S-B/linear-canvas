@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Dock Overview at the bottom right with toolbar clearance.
+- Compact and short embedded views start collapsed; Overview opens upward as a popover and dismisses on outside click or Escape.
+
 ## 0.2.0 — 2026-12-04 (preview)
 
 - Local Codex plugin installer and global/thread canvas entrypoints.

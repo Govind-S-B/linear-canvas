@@ -292,8 +292,8 @@ main {
 }
 .minimap {
   position: absolute;
-  left: 16px;
-  bottom: 100px;
+  right: 16px;
+  bottom: 48px;
   width: 248px;
   z-index: 300;
   background: #fffffff5;
@@ -557,8 +557,8 @@ footer button {
   .minimap {
     width: 196px;
     max-width: calc(100% - 24px);
-    left: 12px;
-    bottom: 100px;
+    right: 12px;
+    bottom: 76px;
     padding: 9px;
   }
   .minimap-controls button {
@@ -617,3 +617,22 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 .primary { color: white; }
 
 .inspector-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* Dock to the same right inset as tldraw controls, clear of its bottom toolbar. */
+.minimap-collapsed { width: 148px; }
+.minimap-compact { width: 148px; bottom: 76px; }
+.minimap-compact .minimap-heading { margin-bottom: 0; gap: 12px; }
+.minimap-compact .minimap-content {
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + 8px);
+  width: 232px;
+  padding: 10px;
+  border: 1px solid #dcdde7;
+  border-radius: 10px;
+  background: #fffffff5;
+  box-shadow: 0 4px 20px #20224412;
+}
+@media (min-width: 751px) {
+  main:has(.inspector) .minimap { right: 317px; }
+}

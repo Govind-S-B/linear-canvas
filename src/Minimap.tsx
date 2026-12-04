@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useValue, type Editor } from "tldraw";
 import {
   mapProjection,
@@ -17,12 +17,15 @@ type Gesture = {
   pointerId: number;
 };
 export function Minimap({ editor }: { editor: Editor }) {
+  const container = useRef<HTMLElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [frozen, setFrozen] = useState<Projection | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [open, setOpen] = useState<boolean>();
   const state = useValue(
     "minimap",
     () => ({
+      compact: editor.getViewportScreenBounds().w <= 750 ||
+        (window.parent !== window && editor.getViewportScreenBounds().h < 650),
       bounds: editor.getCurrentPageBounds(),
       viewport: editor.getViewportPageBounds(),
       zoom: editor.getZoomLevel(),
@@ -37,6 +40,26 @@ export function Minimap({ editor }: { editor: Editor }) {
     }),
     [editor],
   );
+  const collapsed = !(open ?? !state.compact);
+  useEffect(() => setOpen(undefined), [state.compact]);
+  useEffect(() => {
+    if (!state.compact || collapsed) return;
+    const dismiss = (event: globalThis.PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        container.current?.querySelector<HTMLButtonElement>(".minimap-toggle")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [state.compact, collapsed]);
   // Anchor to content, not the camera: an accidentally distant viewport must not shrink the board to a dot.
   const bounds = state.bounds ?? state.viewport;
   const projection = frozen ?? mapProjection(bounds);
@@ -76,21 +99,22 @@ export function Minimap({ editor }: { editor: Editor }) {
   }
   return (
     <section
-      className={"minimap" + (collapsed ? " minimap-collapsed" : "")}
+      ref={container}
+      className={"minimap" + (collapsed ? " minimap-collapsed" : "") + (state.compact ? " minimap-compact" : "")}
       aria-label="Canvas overview"
     >
       <div className="minimap-heading">
         <button
           className="minimap-toggle"
           aria-expanded={!collapsed}
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={() => setOpen(collapsed)}
         >
           Overview <span aria-hidden="true">{collapsed ? "▴" : "▾"}</span>
         </button>
         <span>{Math.round(state.zoom * 100)}%</span>
       </div>
       {!collapsed && (
-        <>
+        <div className="minimap-content">
           <svg
             className="minimap-map"
             aria-label="Navigate canvas overview. Drag the viewport, click to center, or use arrow keys."
@@ -183,7 +207,7 @@ export function Minimap({ editor }: { editor: Editor }) {
               Fit board
             </button>
           </div>
-        </>
+        </div>
       )}
     </section>
   );
