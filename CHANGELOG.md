@@ -2,8 +2,7 @@
 
 ## Unreleased
 
-- Dock Overview at the bottom right with toolbar clearance.
-- Compact and short embedded views start collapsed; Overview opens upward as a popover and dismisses on outside click or Escape.
+- Remove the custom minimap and dock wrapper; use tldraw’s built-in minimap and default toolbar.
 
 ## 0.2.0 — 2026-12-04 (preview)
 

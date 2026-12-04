@@ -39,7 +39,7 @@ This is a local plugin installation, not a hosted service or a public plugin-sto
 
 Unsaved issue forms survive closing details, selecting another card and the in-app Refresh button. They do not survive closing/reloading the browser page. Pull/Push are disabled until those forms are saved. A new issue opens its details immediately.
 
-Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. The minimap uses a uniform projection, a viewport indicator, click/drag navigation, keyboard arrows, zoom, Fit and collapse.
+Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. Navigation uses tldraw’s built-in minimap and default toolbar.
 
 Multiple views share one server-owned board but do not live-broadcast changes. Camera changes do not invalidate issue edits. Independent field edits can merge; conflicting field changes require an explicit choice. Stale layout saves are rejected; Refresh loads the saved layout while retaining issue forms.
 
@@ -47,7 +47,6 @@ Multiple views share one server-owned board but do not live-broadcast changes. C
 
 - `src/App.tsx`: canvas, issue inspector, search and local edits.
 - `src/LinearIssueShape.tsx`: custom tldraw issue-card primitive.
-- `src/Minimap.tsx`, `src/minimapMath.ts`: minimap navigation and geometry.
 - `src/bridge.ts`: MCP Apps / browser transport.
 - `server/store.ts`, `server/linear.ts`: persistence and explicit Linear synchronization.
 - `server/mcp.ts`, `server/stdio.ts`: MCP tools, resource and local process integration.
