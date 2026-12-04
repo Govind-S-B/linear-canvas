@@ -1,0 +1,76 @@
+# Linear Canvas
+
+A light-mode spatial issue board built on tldraw. Arrange Linear-style cards freely, focus a cluster, and navigate with zoom, search and a minimap. Runs locally in your browser or as a Codex desktop MCP App with a sidebar entry.
+
+**Early preview (0.2.0).** Manual Pull/Push, single user, no background synchronization. Live Linear synchronization still needs end-to-end validation with a connected workspace.
+
+## Run
+
+Node.js 22.12+ is required.
+
+```sh
+git clone https://github.com/Govind-S-B/linear-canvas.git
+cd linear-canvas
+npm ci
+npm run build
+npm start
+```
+
+Open http://127.0.0.1:8787. Try **Explore a sample board** without connecting Linear. Sample cards are never pushed. The server binds only to loopback; do not expose it through a public proxy.
+
+## Install the desktop plugin
+
+After installing dependencies and building:
+
+```sh
+npm run install:plugin
+```
+
+The installer generates a local compatibility plugin, preserves other personal marketplace entries, and invokes `codex plugin add`. If the app's CLI is not on PATH, set `CODEX_CLI` to its executable. Reload the app's plugin connection after installing/updating. Keep this source checkout in place: the generated plugin points to it. The `open_canvas` tool declares both global sidebar and thread entrypoints; visibility depends on host support.
+
+This is a local plugin installation, not a hosted service or a public plugin-store listing. The MCP Apps bridge carries embedded UI actions to the local server. Embedded fonts use the versioned tldraw CDN; browser fonts are bundled.
+
+## Connect and use
+
+1. Click **Connect Linear**, enter a personal API key on the local setup page, and verify it. The key stays in a mode-600 `.env`, excluded from Git. Alternatively use `python3 scripts/connect.py`, then restart the server.
+2. Return to the canvas, **Refresh**, then **Pull**. Pull loads accessible non-archived issues and team metadata; existing positions are preserved.
+3. Drag cards to arrange them. Space + drag pans; zoom controls and the minimap navigate. Search focuses a card and restores it if hidden.
+4. Select a card, edit its fields, then **Save to canvas**. **Push** explicitly sends changed fields and creates drafts in the selected team. Saving on the canvas alone does not update Linear.
+
+Unsaved issue forms survive closing details, selecting another card and the in-app Refresh button. They do not survive closing/reloading the browser page. Pull/Push are disabled until those forms are saved. A new issue opens its details immediately.
+
+Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. The minimap uses a uniform projection, a viewport indicator, click/drag navigation, keyboard arrows, zoom, Fit and collapse.
+
+Multiple views share one server-owned board but do not live-broadcast changes. Camera changes do not invalidate issue edits. Independent field edits can merge; conflicting field changes require an explicit choice. Stale layout saves are rejected; Refresh loads the saved layout while retaining issue forms.
+
+## Code and data
+
+- `src/App.tsx`: canvas, issue inspector, search and local edits.
+- `src/LinearIssueShape.tsx`: custom tldraw issue-card primitive.
+- `src/Minimap.tsx`, `src/minimapMath.ts`: minimap navigation and geometry.
+- `src/bridge.ts`: MCP Apps / browser transport.
+- `server/store.ts`, `server/linear.ts`: persistence and explicit Linear synchronization.
+- `server/mcp.ts`, `server/stdio.ts`: MCP tools, resource and local process integration.
+- `plugin/manifest.json`, `scripts/install-plugin.mjs`: portable plugin template and installer.
+
+Private state is in `data/board.json`; credentials are in `.env`. Both are ignored by Git. Back up the data directory before upgrades. `BOARD_PATH` and `PORT` can override local defaults; embedded Connect currently uses default port 8787.
+
+## Develop, version and publish
+
+```sh
+npm run typecheck
+npm run build
+npm test
+```
+
+GitHub Actions runs these checks on pushes and pull requests. `npm run dev` starts the server; rebuild after frontend changes and restart after server changes.
+
+Use semantic versions and document changes in `CHANGELOG.md`. Keep package, lockfile, plugin and runtime versions aligned. Publish source through Git commits and tagged GitHub releases. This preview uses a prerelease GitHub release. Updating locally means pulling the chosen version, running `npm ci` and `npm run build`, restarting the server, then running `npm run install:plugin` again.
+
+## Limits and license
+
+Pull preserves dirty local fields. If Linear changed the same field, resolve the conflict before Push. Push rechecks the remote issue first, but Linear writes have no atomic conditional-update guard here: another client can still race between that read and write. Failed operations remain visible and local edits are retained. Large workspaces can take time to pull. Archived or inaccessible issues already on the canvas are retained.
+
+Automated tests use controlled Linear fixtures; they are not evidence of a real workspace write. See [testing notes](docs/TESTING.md).
+
+Original project code is MIT licensed. Dependencies retain their own licenses; **tldraw has a separate upstream license and production use may require a license**. Its development watermark is retained.

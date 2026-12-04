@@ -1,0 +1,22 @@
+{
+  "name": "linear-canvas",
+  "version": "0.2.0",
+  "description": "Arrange Linear issues freely on a tldraw canvas, with a minimap and manual Pull / Push.",
+  "requires_local_executor": true,
+  "interface": {
+    "displayName": "Linear Canvas",
+    "shortDescription": "Linear issues, arranged your way",
+    "longDescription": "A private tldraw canvas with Linear-style issue cards, saved spatial layouts, a minimap, and explicit Pull and Push controls. Runs locally on this Mac.",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write",
+      "Interactive"
+    ],
+    "defaultPrompt": [
+      "Open my Linear Canvas."
+    ],
+    "brandColor": "#7776e8"
+  },
+  "mcpServers": "./.mcp.json"
+}

@@ -1,0 +1,102 @@
+export const fields = ["title", "description", "stateId", "priority"] as const;
+export type Field = (typeof fields)[number];
+export type Values = {
+  title: string;
+  description: string;
+  stateId: string;
+  priority: number;
+};
+export type Issue = Values & {
+  id: string;
+  identifier: string;
+  teamId: string;
+  status: string;
+  labels: string[];
+  assignee: string;
+  baseline: Values | null;
+  remote?: Values;
+  conflicts: Field[];
+  sample?: boolean;
+};
+export type Board = {
+  revision: number;
+  layoutRevision?: number;
+  issues: Issue[];
+  snapshot: unknown;
+  teams: { id: string; name: string; states: { id: string; name: string }[] }[];
+  connected: boolean;
+};
+export function dirty(i: Issue) {
+  return !i.baseline || fields.some((f) => i[f] !== i.baseline![f]);
+}
+export function values(i: Values): Values {
+  return {
+    title: i.title,
+    description: i.description,
+    stateId: i.stateId,
+    priority: i.priority,
+  };
+}
+export function merge(local: Issue, remote: Issue): Issue {
+  const result = {
+    ...remote,
+    baseline: values(remote),
+    conflicts: [] as Field[],
+    remote: values(remote),
+  };
+  for (const f of fields) {
+    if (!local.baseline) {
+      if (f === "stateId" && !local.stateId) continue;
+      if (local[f] !== remote[f]) result.conflicts.push(f);
+      (result as any)[f] = local[f];
+    } else if (local[f] !== local.baseline[f]) {
+      if (
+        (remote[f] !== local.baseline[f] || local.conflicts.includes(f)) &&
+        remote[f] !== local[f]
+      )
+        result.conflicts.push(f);
+      (result as any)[f] = local[f];
+    }
+  }
+  if (result.stateId !== remote.stateId) result.status = local.status;
+  return result;
+}
+
+export type EditKey = Field | "teamId";
+export type IssueDraft = {
+  patch: Partial<Values & { teamId: string }>;
+  expected: Partial<Values & { teamId: string }>;
+};
+export function changeDraft(
+  draft: IssueDraft | undefined,
+  issue: Issue,
+  key: EditKey,
+  value: string | number,
+): IssueDraft {
+  const next: IssueDraft = {
+    patch: { ...draft?.patch },
+    expected: { ...draft?.expected },
+  };
+  for (const [field, updated] of (key === "teamId"
+    ? [
+        [key, value],
+        ["stateId", ""],
+      ]
+    : [[key, value]]) as [EditKey, string | number][]) {
+    if (!(field in next.expected)) (next.expected as any)[field] = issue[field];
+    (next.patch as any)[field] = updated;
+  }
+  return next;
+}
+export function draftConflicts(
+  draft: IssueDraft | undefined,
+  issue: Issue,
+): EditKey[] {
+  return draft
+    ? (Object.keys(draft.patch).filter(
+        (key) =>
+          draft.expected[key as EditKey] !== issue[key as EditKey] &&
+          draft.patch[key as EditKey] !== issue[key as EditKey],
+      ) as EditKey[])
+    : [];
+}
