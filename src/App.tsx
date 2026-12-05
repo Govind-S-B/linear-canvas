@@ -43,6 +43,8 @@ export default function App() {
   }
   const layoutVersion = useRef(0);
   const persistGenerated = useRef(false);
+  const canvasPointer = useRef<{ x: number; y: number } | null>(null);
+  const pullOrigin = useRef<{ x: number; y: number } | null>(null);
   const focusAfter = useRef<string>(undefined);
   const cameraTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastCamera = useRef("");
@@ -68,6 +70,13 @@ export default function App() {
       setError("Save your issue edits to the canvas before Pull or Push.");
       return Promise.reject(new Error("Unsaved issue edits"));
     }
+    const pointer = canvasPointer.current;
+    const viewport = editor?.getViewportScreenBounds();
+    const origin = name === "pull" && editor
+      ? pointer && viewport?.containsPoint(pointer)
+        ? editor.screenToPage(pointer)
+        : editor.getViewportPageBounds().center
+      : null;
     const foreground = !["layout", "camera"].includes(name);
     if (foreground) setBusy(true);
     const task = queue.current.then(async () => {
@@ -88,6 +97,7 @@ export default function App() {
           focusAfter.current = next.issues.find(
             (i) => !before?.issues.some((old) => old.id === i.id),
           )?.id;
+        if (name === "pull") pullOrigin.current = origin;
         accept(next);
         if (next.results)
           setNotice(
@@ -161,7 +171,7 @@ export default function App() {
             });
           }
         } else if (!known.current.has(i.id)) {
-          const center = editor.getViewportPageBounds().center;
+          const center = pullOrigin.current ?? editor.getViewportPageBounds().center;
           const positions = [
             [-430, -210],
             [-60, -290],
@@ -196,6 +206,7 @@ export default function App() {
       focusAfter.current = undefined;
       focus(id);
     }
+    pullOrigin.current = null;
     const shouldPersist = changed && persistGenerated.current;
     persistGenerated.current = false;
     if (shouldPersist) saveLayout();
@@ -311,7 +322,7 @@ export default function App() {
   if (!board)
     return <div className="loading">{error || "Opening your canvas…"}</div>;
   return (
-    <div className="app">
+    <div className="app" onPointerLeave={() => { canvasPointer.current = null; }}>
       <header>
         <div className="brand">
           <div className="logo">◩</div>
@@ -453,7 +464,11 @@ export default function App() {
           ))}
         </div>
       )}
-      <main>
+      <main onPointerMove={(event) => {
+        if ((event.target as HTMLElement).closest(".tl-canvas")) {
+          canvasPointer.current = { x: event.clientX, y: event.clientY };
+        }
+      }}>
         <Tldraw assetUrls={assetUrls} shapeUtils={utils} onMount={mount} />
         {!board.issues.length && (
           <div className="empty">

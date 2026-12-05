@@ -22,3 +22,10 @@ test("new cards avoid existing irregular cards and each other beyond six issues"
   }
   assert.deepEqual(existing.slice(0, 2), original);
 });
+
+test("first imported card is centered at the requested cursor or viewport point", () => {
+  for (const center of [{ x: 0, y: 0 }, { x: 1843, y: -721 }]) {
+    const position = nextCardPosition(center, []);
+    assert.deepEqual(position, { x: center.x - 141, y: center.y - 75 });
+  }
+});
