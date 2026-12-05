@@ -124,3 +124,13 @@ test("blank creation is rejected without adding cards; removal clears persisted 
     assert.deepEqual((s.view().snapshot as any).knownIds, []);
     await assert.rejects(s.run("layout", { layoutRevision: 1, snapshot: {} }), /layout changed/);
   }));
+test("removing an issue also removes its legacy canvas rectangle", () =>
+  withStore(async (s) => {
+    const id = s.view().issues[0].id;
+    await s.run("layout", { layoutRevision: 0, snapshot: {
+      document: { legacy: { pages: { page: { shapes: { [`shape:${id}`]: { issue: {} }, drawing: { type: "draw" } } } } } },
+      knownIds: [id],
+    } });
+    await s.run("remove", { revision: 1, id });
+    assert.deepEqual((s.view().snapshot as any).document.legacy.pages.page.shapes, { drawing: { type: "draw" } });
+  }));

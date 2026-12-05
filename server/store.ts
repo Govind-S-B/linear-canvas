@@ -180,6 +180,9 @@ export class Store {
         const snapshot = this.board.snapshot as any;
         if (snapshot) {
           if (snapshot.document?.store) delete snapshot.document.store[`shape:${input.id}`];
+          for (const page of Object.values(snapshot.document?.legacy?.pages ?? {}) as any[]) {
+            delete page.shapes[`shape:${input.id}`];
+          }
           if (snapshot.knownIds) snapshot.knownIds = snapshot.knownIds.filter((id: string) => id !== input.id);
           this.board.layoutRevision = (this.board.layoutRevision ?? 0) + 1;
         }

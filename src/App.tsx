@@ -6,9 +6,8 @@ import {
   loadSnapshot,
   useValue,
   type Editor,
-} from "tldraw";
+} from "./legacyCanvas";
 import {
-  LinearIssueShapeUtil,
   type LinearIssueShape,
 } from "./LinearIssueShape";
 import { nextCardPosition } from "./layout";
@@ -22,11 +21,10 @@ import {
   type Board,
   type Issue,
 } from "./types";
-import { assetUrls } from "./assets";
-const utils = [LinearIssueShapeUtil];
+
 export default function App() {
   const [board, setBoard] = useState<Board>();
-  const current = useRef<Board>(undefined);
+  const current = useRef<Board | undefined>(undefined);
   const [editor, setEditor] = useState<Editor>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -45,8 +43,8 @@ export default function App() {
   const persistGenerated = useRef(false);
   const canvasPointer = useRef<{ x: number; y: number } | null>(null);
   const pullOrigin = useRef<{ x: number; y: number } | null>(null);
-  const focusAfter = useRef<string>(undefined);
-  const cameraTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const focusAfter = useRef<string | undefined>(undefined);
+  const cameraTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastCamera = useRef("");
   const [query, setQuery] = useState("");
   const team = board?.teams[0]?.id ?? "";
@@ -54,7 +52,7 @@ export default function App() {
   const [newTitle, setNewTitle] = useState("");
   const applying = useRef(false);
   const known = useRef(new Set<string>());
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const queue = useRef(Promise.resolve());
   function accept(next: Board) {
     current.current = next;
@@ -213,7 +211,7 @@ export default function App() {
       focus(id);
     }
     pullOrigin.current = null;
-    const shouldPersist = changed && persistGenerated.current;
+    const shouldPersist = persistGenerated.current && (changed || !(board.snapshot as any)?.document?.legacy);
     persistGenerated.current = false;
     if (shouldPersist) saveLayout();
   }, [editor, board?.issues]);
@@ -258,6 +256,7 @@ export default function App() {
     const saved = current.current?.snapshot as any;
     if (saved?.document) {
       loadSnapshot(e.store, { document: saved.document });
+      if (!saved.document.legacy) persistGenerated.current = true;
       known.current = new Set(saved.knownIds || []);
       if (saved.camera) e.setCamera(saved.camera);
     }
@@ -439,7 +438,7 @@ export default function App() {
           canvasPointer.current = { x: event.clientX, y: event.clientY };
         }
       }}>
-        <Tldraw assetUrls={assetUrls} shapeUtils={utils} onMount={mount} />
+        <Tldraw onMount={mount} />
         {!board.issues.length && (
           <div className="empty">
             <div className="eyebrow">YOUR ISSUES, YOUR PERSPECTIVE</div>

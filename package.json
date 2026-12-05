@@ -15,18 +15,17 @@
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@tldraw/assets": "5.7.0",
+    "@tldraw/tldraw": "1.29.2",
     "express": "5.1.0",
-    "react": "19.2.1",
-    "react-dom": "19.2.1",
-    "tldraw": "5.7.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/express": "5.0.5",
     "@types/node": "22.15.30",
-    "@types/react": "19.2.2",
-    "@types/react-dom": "19.2.2",
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
     "@vitejs/plugin-react": "4.7.0",
     "tsx": "4.20.6",
     "typescript": "5.9.3",

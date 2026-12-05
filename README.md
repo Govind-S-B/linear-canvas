@@ -28,7 +28,7 @@ npm run install:plugin
 
 The installer generates a local compatibility plugin, preserves other personal marketplace entries, and invokes `codex plugin add`. If the app's CLI is not on PATH, set `CODEX_CLI` to its executable. Reload the app's plugin connection after installing/updating. Keep this source checkout in place: the generated plugin points to it. The `open_canvas` tool declares both global sidebar and thread entrypoints; visibility depends on host support.
 
-This is a local plugin installation, not a hosted service or a public plugin-store listing. The MCP Apps bridge carries embedded UI actions to the local server. Embedded fonts use the versioned tldraw CDN; browser fonts are bundled.
+This is a local plugin installation, not a hosted service or a public plugin-store listing. The MCP Apps bridge carries embedded UI actions to the local server. Fonts are bundled for both embedded and browser views.
 
 ## Connect and use
 
@@ -39,7 +39,7 @@ This is a local plugin installation, not a hosted service or a public plugin-sto
 
 Unsaved issue forms survive closing details, selecting another card and the in-app Refresh button. They do not survive closing/reloading the browser page. Pull/Push are disabled until those forms are saved. A new issue opens its details immediately.
 
-Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. Navigation uses tldraw’s built-in minimap and default toolbar.
+Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. Navigation uses the MIT tldraw v1 toolbar and a collapsible custom minimap.
 
 Multiple views share one server-owned board but do not live-broadcast changes. Camera changes do not invalidate issue edits. Independent field edits can merge; conflicting field changes require an explicit choice. Stale layout saves are rejected; Refresh loads the saved layout while retaining issue forms.
 
@@ -72,4 +72,6 @@ Pull preserves dirty local fields. If Linear changed the same field, resolve the
 
 Automated tests use controlled Linear fixtures; they are not evidence of a real workspace write. See [testing notes](docs/TESTING.md).
 
-Original project code is MIT licensed. Dependencies retain their own licenses; **tldraw has a separate upstream license and production use may require a license**. Its development watermark is retained.
+Original project code and the pinned `@tldraw/tldraw@1.29.2` canvas are MIT licensed. Upstream copyright and license are retained in `licenses/tldraw-v1-MIT.txt`. No current commercial SDK or license-check patches are included.
+
+Existing issue-only v5 snapshots migrate on opening, preserving IDs, positions and camera. Snapshots containing other v5 drawing types are rejected rather than silently losing drawings; keep a backup before migration. New v1 drawings and layouts persist in the legacy document format.
