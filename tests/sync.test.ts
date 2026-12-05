@@ -204,7 +204,7 @@ test("offline drafts and sample edits persist without a team or Linear writes", 
       teamId: "",
     });
     assert.equal(s.view().issues[0].title, "Edited sample");
-    await s.run("draft", { revision: 2 });
+    await s.run("draft", { revision: 2, title: "Draft" });
     const draft = s.view().issues.at(-1)!;
     await s.run("edit", {
       revision: 3,
@@ -244,7 +244,7 @@ test("status belongs to team, linked status cannot be cleared, draft team change
       s.run("edit", { revision: 1, id: remote.id, stateId: "other-state" }),
       /belong/,
     );
-    await s.run("draft", { revision: 1, teamId: "team" });
+    await s.run("draft", { revision: 1, teamId: "team", title: "Draft" });
     const draft = s.view().issues.at(-1)!;
     await s.run("edit", { revision: 2, id: draft.id, stateId: "todo" });
     await s.run("edit", { revision: 3, id: draft.id, teamId: "other" });

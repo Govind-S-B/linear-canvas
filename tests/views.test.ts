@@ -104,3 +104,23 @@ test("draft maps preserve two independent issue forms through selection and refr
     assert.equal(changed.patch.stateId, "");
     assert.equal(changed.expected.title, a.title);
   }));
+test("blank creation is rejected without adding cards; removal clears persisted card geometry", () =>
+  withStore(async (s) => {
+    for (const title of [undefined, "", "   "]) {
+      await assert.rejects(s.run("draft", { revision: 1, title }), /title/);
+      assert.equal(s.view().issues.length, 6);
+      assert.equal(s.view().revision, 1);
+    }
+    await s.run("draft", { revision: 1, title: "  Named issue  " });
+    const created = s.view().issues.at(-1)!;
+    assert.equal(created.title, "Named issue");
+    await s.run("layout", { layoutRevision: 0, snapshot: {
+      document: { store: { [`shape:${created.id}`]: { type: "linear-issue" }, "shape:drawing": { type: "draw" } } },
+      knownIds: [created.id],
+    } });
+    await s.run("remove", { revision: 2, id: created.id });
+    assert.equal(s.view().issues.length, 6);
+    assert.deepEqual((s.view().snapshot as any).document.store, { "shape:drawing": { type: "draw" } });
+    assert.deepEqual((s.view().snapshot as any).knownIds, []);
+    await assert.rejects(s.run("layout", { layoutRevision: 1, snapshot: {} }), /layout changed/);
+  }));

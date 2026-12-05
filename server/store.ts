@@ -106,6 +106,7 @@ export class Store {
           sample: true,
         }));
       } else if (action === "draft") {
+        if (!input.title?.trim()) throw new Error("Enter an issue title first.");
         if (
           input.teamId &&
           !this.board.teams.some((t) => t.id === input.teamId)
@@ -114,7 +115,7 @@ export class Store {
         this.board.issues.push({
           id: randomUUID(),
           identifier: "DRAFT",
-          title: input.title || "Untitled issue",
+          title: input.title.trim(),
           description: "",
           stateId: "",
           priority: 0,
@@ -173,9 +174,16 @@ export class Store {
           this.board.teams
             .find((t) => t.id === i.teamId)
             ?.states.find((s) => s.id === i.stateId)?.name || i.status;
-      } else if (action === "remove")
+      } else if (action === "remove") {
+        this.find(input.id);
         this.board.issues = this.board.issues.filter((i) => i.id !== input.id);
-      else if (action === "pull") {
+        const snapshot = this.board.snapshot as any;
+        if (snapshot) {
+          if (snapshot.document?.store) delete snapshot.document.store[`shape:${input.id}`];
+          if (snapshot.knownIds) snapshot.knownIds = snapshot.knownIds.filter((id: string) => id !== input.id);
+          this.board.layoutRevision = (this.board.layoutRevision ?? 0) + 1;
+        }
+      } else if (action === "pull") {
         const remote = await this.linear.all();
         const teams = await this.linear.teams();
         const map = new Map(this.board.issues.map((i) => [i.id, i]));

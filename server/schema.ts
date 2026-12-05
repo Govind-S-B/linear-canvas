@@ -32,7 +32,7 @@ export const inputSchema = z.object({
     .optional(),
   id: z.string().uuid().optional(),
   teamId: z.string().optional(),
-  title: z.string().min(1).max(1000).optional(),
+  title: z.string().trim().min(1).max(1000).optional(),
   description: z.string().max(100000).optional(),
   stateId: z.string().optional(),
   priority: z.number().int().min(0).max(4).optional(),

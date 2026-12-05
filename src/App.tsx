@@ -48,6 +48,8 @@ export default function App() {
   const lastCamera = useRef("");
   const [query, setQuery] = useState("");
   const [team, setTeam] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
   const applying = useRef(false);
   const known = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -128,6 +130,9 @@ export default function App() {
     let changed = false;
     let newCardIndex = 0;
     try {
+      const validIds = new Set(board.issues.map((issue) => createShapeId(issue.id)));
+      editor.deleteShapes(editor.getCurrentPageShapes().filter((shape) =>
+        shape.type === "linear-issue" && !validIds.has(shape.id)).map((shape) => shape.id));
       for (const [n, i] of board.issues.entries()) {
         const id = createShapeId(i.id);
         const existing = editor.getShape<LinearIssueShape>(id);
@@ -409,7 +414,7 @@ export default function App() {
           </select>
           <button
             disabled={busy || (board.connected && !team)}
-            onClick={() => void run("draft", { teamId: team }).catch(() => {})}
+            onClick={() => setCreating(true)}
           >
             ＋ New issue
           </button>
@@ -421,6 +426,22 @@ export default function App() {
           <button onClick={() => void refresh()}>Refresh</button>
         </div>
       </div>
+      {creating && (
+        <form className="sub-actions" aria-label="New issue" onSubmit={(event) => {
+          event.preventDefault();
+          if (!newTitle.trim() || busy) return;
+          void run("draft", { teamId: team, title: newTitle.trim() }).then(() => {
+            setCreating(false);
+            setNewTitle("");
+          }).catch(() => {});
+        }}>
+          <input autoFocus aria-label="New issue title" placeholder="Issue title" maxLength={1000}
+            value={newTitle} onChange={(event) => setNewTitle(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Escape") { setCreating(false); setNewTitle(""); } }} />
+          <button type="submit" disabled={busy || !newTitle.trim()}>Create issue</button>
+          <button type="button" disabled={busy} onClick={() => { setCreating(false); setNewTitle(""); }}>Cancel</button>
+        </form>
+      )}
       {unsaved && (
         <div className="save-first" role="status">
           Save your issue edits before Pull or Push.{" "}
