@@ -98,7 +98,13 @@ export default function App() {
             (i) => !before?.issues.some((old) => old.id === i.id),
           )?.id;
         if (name === "pull") pullOrigin.current = origin;
-        accept(next);
+        // Camera/layout acknowledgements do not change issue data. Avoid rebuilding
+        // every card after each navigation gesture, especially across the app bridge.
+        if (!foreground && next.revision === current.current?.revision) {
+          current.current = next;
+        } else {
+          accept(next);
+        }
         if (next.results)
           setNotice(
             next.results

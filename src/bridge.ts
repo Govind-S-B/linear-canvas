@@ -1,4 +1,5 @@
 import { App } from "@modelcontextprotocol/ext-apps";
+import { hostSizing } from "./hostSizing";
 import type { Board } from "./types";
 let bridge: App | undefined;
 let ready: Promise<void> | undefined;
@@ -11,10 +12,10 @@ export async function action(
   if (window.parent !== window) {
     if (!bridge) {
       bridge = new App({ name: "Linear Canvas", version: "0.2.0" }, {}, { autoResize: false });
-      const size = (mode: string = "inline") => {
-        document.documentElement.dataset.displayMode = mode;
-        if (mode === "inline") void bridge!.sendSizeChanged({ height: 680 }).catch(() => {});
-      };
+      const size = hostSizing(
+        (mode) => { document.documentElement.dataset.displayMode = mode; },
+        () => { void bridge!.sendSizeChanged({ height: 680 }).catch(() => {}); },
+      );
       bridge.onhostcontextchanged = (context) => size(context.displayMode ?? bridge!.getHostContext()?.displayMode);
       ready = bridge.connect().then(() => size(bridge!.getHostContext()?.displayMode));
     }
