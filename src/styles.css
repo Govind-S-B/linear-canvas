@@ -65,7 +65,7 @@ textarea:focus {
   flex-direction: column;
 }
 header {
-  height: 83px;
+  height: 52px;
   flex: none;
   display: flex;
   align-items: center;
@@ -74,52 +74,8 @@ header {
   border-bottom: 1px solid #e2e3e9;
   background: #ffffff;
 }
-.brand {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  font-size: 18px;
-  letter-spacing: -0.5px;
-}
-.brand b {
-  font-weight: 400;
-  color: #747783;
-}
-.brand small {
-  display: block;
-  font-size: 11px;
-  color: #858894;
-  margin-top: 5px;
-  letter-spacing: 0;
-}
-.logo {
-  width: 34px;
-  height: 34px;
-  border: 1px solid #dcdcf1;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  color: #6564c3;
-  background: #f1f0fd;
-}
-.connection {
-  margin-left: auto;
-  font-size: 11px;
-  color: #858894;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.connection i {
-  height: 6px;
-  width: 6px;
-  border-radius: 50%;
-  background: #bd934d;
-}
-.connection i.online {
-  background: #479975;
-}
 .actions {
+  margin-left: auto;
   display: flex;
   gap: 7px;
 }
@@ -415,7 +371,7 @@ footer button {
 @media (max-width: 600px) {
   header {
     height: auto;
-    min-height: 76px;
+    min-height: 52px;
     padding: 14px;
     flex-wrap: wrap;
     gap: 12px;

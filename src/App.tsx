@@ -12,7 +12,7 @@ import {
   type LinearIssueShape,
 } from "./LinearIssueShape";
 import { nextCardPosition } from "./layout";
-import { action, expand, connectLinear } from "./bridge";
+import { action, connectLinear } from "./bridge";
 import {
   dirty,
   changeDraft,
@@ -49,7 +49,7 @@ export default function App() {
   const cameraTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastCamera = useRef("");
   const [query, setQuery] = useState("");
-  const [team, setTeam] = useState("");
+  const team = board?.teams[0]?.id ?? "";
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const applying = useRef(false);
@@ -324,21 +324,8 @@ export default function App() {
   return (
     <div className="app" onPointerLeave={() => { canvasPointer.current = null; }}>
       <header>
-        <div className="brand">
-          <div className="logo">◩</div>
-          <div>
-            Linear <b>Canvas</b>
-            <small>A little space to think.</small>
-          </div>
-        </div>
-        <div className="connection">
-          <i className={board.connected ? "online" : ""} />
-          {board.connected
-            ? "Linear key configured"
-            : "Local canvas · Linear not connected"}
-        </div>
         <div className="actions">
-          <button
+          {!board.connected && <button
             onClick={() =>
               void connectLinear().catch((e) =>
                 setError(
@@ -349,8 +336,8 @@ export default function App() {
               )
             }
           >
-            {board.connected ? "Reconnect Linear" : "Connect Linear"}
-          </button>
+            Connect Linear
+          </button>}
           <button
             disabled={busy || unsaved}
             onClick={() => void run("pull").catch(() => {})}
@@ -364,17 +351,6 @@ export default function App() {
           >
             ↑ Push{" "}
             {board.issues.filter((i) => !i.sample && dirty(i)).length || ""}
-          </button>
-          <button
-            onClick={() =>
-              void expand().catch((e) =>
-                setError(
-                  e instanceof Error ? e.message : "Could not expand canvas.",
-                ),
-              )
-            }
-          >
-            Expand ↗
           </button>
         </div>
       </header>
@@ -411,18 +387,6 @@ export default function App() {
           )}
         </div>
         <div className="sub-actions">
-          <select
-            aria-label="Draft team"
-            value={team}
-            onChange={(e) => setTeam(e.target.value)}
-          >
-            <option value="">Choose team</option>
-            {board.teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
           <button
             disabled={busy || (board.connected && !team)}
             onClick={() => setCreating(true)}
