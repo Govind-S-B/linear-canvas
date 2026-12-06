@@ -49,6 +49,8 @@ Delete queues a linked card for recoverable Linear trash. It stays visible with 
 
 Multiple views share one server-owned board but do not live-broadcast changes. Camera changes do not invalidate issue edits. Independent field edits can merge; conflicting field changes require an explicit choice. Stale layout saves are rejected; Refresh loads the saved layout while retaining issue forms.
 
+Full behavior and edge cases: [sync policy](docs/SYNC_POLICY.md).
+
 ## Code and data
 
 - `src/App.tsx`: canvas, issue inspector, search and local edits.
