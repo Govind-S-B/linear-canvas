@@ -9,6 +9,7 @@ export type Values = {
 export type Issue = Values & {
   id: string;
   identifier: string;
+  workspaceId?: string;
   teamId: string;
   status: string;
   labels: string[];
@@ -23,7 +24,10 @@ export type Board = {
   layoutRevision?: number;
   issues: Issue[];
   snapshot: unknown;
-  teams: { id: string; name: string; states: { id: string; name: string }[] }[];
+  workspaces?: { id: string; name: string; urlKey?: string }[];
+  defaultTeamId?: string;
+  importTeamIds?: string[];
+  teams: { id: string; name: string; key?: string; workspaceId?: string; states: { id: string; name: string }[] }[];
   connected: boolean;
 };
 export function dirty(i: Issue) {
@@ -99,4 +103,10 @@ export function draftConflicts(
           draft.patch[key as EditKey] !== issue[key as EditKey],
       ) as EditKey[])
     : [];
+}
+
+export function destinationLabel(board: Board, teamId: string) {
+  const team = board.teams.find(t => t.id === teamId);
+  const workspace = board.workspaces?.find(w => w.id === team?.workspaceId);
+  return [workspace?.name, team?.key || team?.name].filter(Boolean).join(" / ") || "Choose destination";
 }

@@ -49,13 +49,17 @@ export class Linear {
       conflicts: [],
     };
   }
-  async all() {
+  async organization() {
+    const d = await this.query("query{organization{id name urlKey}}");
+    return d.organization as { id: string; name: string; urlKey: string };
+  }
+  async all(teamIds?: string[]) {
     let after: null | string = null;
     const issues: Issue[] = [];
     do {
       const d = await this.query(
-        `query($after:String){issues(first:100,after:$after,includeArchived:false){nodes{${selection}} pageInfo{hasNextPage endCursor}}}`,
-        { after },
+        `query($after:String,$filter:IssueFilter){issues(first:100,after:$after,includeArchived:false,filter:$filter){nodes{${selection}} pageInfo{hasNextPage endCursor}}}`,
+        { after, filter: teamIds ? { team: { id: { in: teamIds } } } : undefined },
       );
       issues.push(...d.issues.nodes.map((n: any) => this.normalize(n)));
       after = d.issues.pageInfo.hasNextPage
@@ -69,7 +73,7 @@ export class Linear {
     const result: any[] = [];
     do {
       const d = await this.query(
-        "query($after:String){teams(first:100,after:$after){nodes{id name states{nodes{id name}}} pageInfo{hasNextPage endCursor}}}",
+        "query($after:String){teams(first:100,after:$after){nodes{id name key states{nodes{id name}}} pageInfo{hasNextPage endCursor}}}",
         { after },
       );
       result.push(

@@ -1,11 +1,15 @@
-"""Read a Linear credential without echoing it or putting it in shell history."""
-import getpass, os, pathlib, re
+"""Add or refresh a workspace connection without echoing its credential."""
+import getpass, json, re, urllib.request, urllib.error
 key = getpass.getpass('Linear API key (hidden): ').strip()
 if not re.fullmatch(r'[A-Za-z0-9_\-]{16,}', key):
     raise SystemExit('Invalid key format; nothing was saved.')
-path = pathlib.Path(__file__).resolve().parent.parent / '.env'
-fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-os.fchmod(fd, 0o600)
-with os.fdopen(fd, 'w') as f:
-    f.write('LINEAR_API_KEY=' + key + '\n')
-print('Credential saved privately. Restart the canvas server, then press Pull.')
+request = urllib.request.Request('http://127.0.0.1:8787/api/connect',
+    data=json.dumps({'key': key}).encode(), headers={'Content-Type': 'application/json'})
+try:
+    with urllib.request.urlopen(request, timeout=65) as response:
+        result = json.load(response)
+    print('Connected to ' + result['workspace'] + '. Refresh Connections in the canvas to choose import teams.')
+except urllib.error.HTTPError:
+    raise SystemExit('Could not verify this key. Check its Linear permissions and try again.')
+except urllib.error.URLError:
+    raise SystemExit('Start the local canvas server first, then retry.')

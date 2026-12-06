@@ -1,3 +1,4 @@
+import { ConnectionsPanel } from "./ConnectionsPanel";
 import { useEffect, useRef, useState } from "react";
 import {
   Tldraw,
@@ -14,6 +15,7 @@ import { nextCardPosition } from "./layout";
 import { action, connectLinear } from "./bridge";
 import {
   dirty,
+  destinationLabel,
   changeDraft,
   draftConflicts,
   type EditKey,
@@ -47,7 +49,9 @@ export default function App() {
   const cameraTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastCamera = useRef("");
   const [query, setQuery] = useState("");
-  const team = board?.teams[0]?.id ?? "";
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [newTeam, setNewTeam] = useState("");
+  const team = newTeam || board?.defaultTeamId || "";
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const applying = useRef(false);
@@ -155,7 +159,7 @@ export default function App() {
           title: i.title,
           status: i.status,
           priority: i.priority,
-          labels: i.labels.join("  ·  "),
+          labels: [(board.teams.length > 1 ? destinationLabel(board, i.teamId) : ""), ...i.labels].filter(Boolean).join(" · "),
           assignee: i.assignee,
           dirty: dirty(i),
           conflict: !!i.conflicts.length,
@@ -282,7 +286,7 @@ export default function App() {
           title: issue.title,
           status: issue.status,
           priority: issue.priority,
-          labels: issue.labels.join(" · "),
+          labels: [(current.current && current.current.teams.length > 1 ? destinationLabel(current.current, issue.teamId) : ""), ...issue.labels].filter(Boolean).join(" · "),
           assignee: issue.assignee,
           dirty: dirty(issue),
           conflict: !!issue.conflicts.length,
@@ -330,6 +334,7 @@ export default function App() {
     <div className="app" onPointerLeave={() => { canvasPointer.current = null; }}>
       <header>
         <div className="actions">
+          <button aria-expanded={connectionsOpen} onClick={() => setConnectionsOpen(!connectionsOpen)}>Connections</button>
           {!board.connected && <button
             onClick={() =>
               void connectLinear().catch((e) =>
@@ -359,6 +364,8 @@ export default function App() {
           </button>
         </div>
       </header>
+      {connectionsOpen && <ConnectionsPanel board={board} busy={busy} run={run} refresh={refresh}
+        close={() => setConnectionsOpen(false)} connect={() => void connectLinear().catch(e => setError(e.message))} />}
       <div className="subbar">
         <div className="search">
           <span>⌕</span>
@@ -386,6 +393,7 @@ export default function App() {
                     }}
                   >
                     {i.identifier} · {i.title}
+                    {board.teams.length > 1 && <small className="search-destination">{destinationLabel(board,i.teamId)}</small>}
                   </button>
                 ))}
             </div>
@@ -393,8 +401,8 @@ export default function App() {
         </div>
         <div className="sub-actions">
           <button
-            disabled={busy || (board.connected && !team)}
-            onClick={() => setCreating(true)}
+            disabled={busy}
+            onClick={() => { setNewTeam(""); setCreating(true); }}
           >
             ＋ New issue
           </button>
@@ -409,7 +417,7 @@ export default function App() {
       {creating && (
         <form className="sub-actions" aria-label="New issue" onSubmit={(event) => {
           event.preventDefault();
-          if (!newTitle.trim() || busy) return;
+          if (!newTitle.trim() || busy || (board.connected && !team)) return;
           void run("draft", { teamId: team, title: newTitle.trim() }).then(() => {
             setCreating(false);
             setNewTitle("");
@@ -418,7 +426,11 @@ export default function App() {
           <input autoFocus aria-label="New issue title" placeholder="Issue title" maxLength={1000}
             value={newTitle} onChange={(event) => setNewTitle(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Escape") { setCreating(false); setNewTitle(""); } }} />
-          <button type="submit" disabled={busy || !newTitle.trim()}>Create issue</button>
+          {board.connected && <select aria-label="New issue destination" value={team} onChange={e => setNewTeam(e.target.value)}>
+            <option value="">Choose workspace / team</option>
+            {board.teams.map(t => <option key={t.id} value={t.id}>{destinationLabel(board,t.id)}</option>)}
+          </select>}
+          <button type="submit" disabled={busy || !newTitle.trim() || (board.connected && !team)}>Create issue</button>
           <button type="button" disabled={busy} onClick={() => { setCreating(false); setNewTitle(""); }}>Cancel</button>
         </form>
       )}
@@ -558,6 +570,7 @@ function IssueEditor({
         {issue.identifier} {issue.sample ? "· SAMPLE" : ""}
       </div>
       <h2>Issue details</h2>
+      {issue.teamId && <p className="issue-destination">{destinationLabel(board,issue.teamId)}</p>}
       {!issue.baseline && !issue.sample && (
         <label>
           Team
@@ -568,7 +581,7 @@ function IssueEditor({
             <option value="">Choose team after Pull</option>
             {board.teams.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name}
+                {destinationLabel(board,t.id)}
               </option>
             ))}
           </select>

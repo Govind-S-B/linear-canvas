@@ -2,6 +2,7 @@ import { z } from "zod";
 export const inputSchema = z.object({
   action: z.enum([
     "get",
+    "preferences",
     "layout",
     "camera",
     "sample",
@@ -12,6 +13,8 @@ export const inputSchema = z.object({
     "pull",
     "push",
   ]),
+  defaultTeamId: z.string().optional(),
+  importTeamIds: z.array(z.string()).optional(),
   revision: z.number().int().nonnegative().optional(),
   layoutRevision: z.number().int().nonnegative().optional(),
   expected: z

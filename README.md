@@ -32,10 +32,10 @@ This is a local plugin installation, not a hosted service or a public plugin-sto
 
 ## Connect and use
 
-1. Click **Connect Linear**, enter a personal API key on the local setup page, and verify it. The key stays in a mode-600 `.env`, excluded from Git. Alternatively use `python3 scripts/connect.py`, then restart the server.
-2. Return to the canvas, **Refresh**, then **Pull**. Pull loads accessible non-archived issues and team metadata; existing positions are preserved.
+1. Click **Connect Linear**, enter a personal API key on the local setup page, and verify it. Each verified workspace key stays in mode-600 `data/connections.json`, excluded from Git and app responses. Adding a workspace keeps previous connections. Alternatively run `python3 scripts/connect.py` with the server running.
+2. Return to **Connections → Refresh connections**, select the teams to import, and save a default workspace/team for new issues. **Pull** loads selected teams into the same canvas; existing cards and positions are preserved even when a team is unchecked.
 3. Drag cards to arrange them. Space + drag pans; zoom controls and the minimap navigate. Search focuses a card and restores it if hidden.
-4. Select a card, edit its fields, then **Save to canvas**. **Push** explicitly sends changed fields and creates drafts in the selected team. Saving on the canvas alone does not update Linear.
+4. Select a card, edit its fields, then **Save to canvas**. **Push** explicitly sends changed fields and creates drafts in their chosen destination. Every issue retains its workspace ID; Push uses that workspace’s credential and never falls back to another connection. Saving on the canvas alone does not update Linear.
 
 Unsaved issue forms survive closing details, selecting another card and the in-app Refresh button. They do not survive closing/reloading the browser page. Pull/Push are disabled until those forms are saved. A new issue opens its details immediately.
 
@@ -52,7 +52,7 @@ Multiple views share one server-owned board but do not live-broadcast changes. C
 - `server/mcp.ts`, `server/stdio.ts`: MCP tools, resource and local process integration.
 - `plugin/manifest.json`, `scripts/install-plugin.mjs`: portable plugin template and installer.
 
-Private state is in `data/board.json`; credentials are in `.env`. Both are ignored by Git. Back up the data directory before upgrades. `BOARD_PATH` and `PORT` can override local defaults; embedded Connect currently uses default port 8787.
+Private state is in `data/board.json`; workspace credentials are in `data/connections.json`. An existing `.env` key is migrated on first startup when no connections exist. Both are ignored by Git. Back up the data directory before upgrades. `BOARD_PATH` and `PORT` can override local defaults; embedded Connect currently uses default port 8787.
 
 ## Develop, version and publish
 
@@ -75,3 +75,5 @@ Automated tests use controlled Linear fixtures; they are not evidence of a real 
 Original project code and the pinned `@tldraw/tldraw@1.29.2` canvas are MIT licensed. Upstream copyright and license are retained in `licenses/tldraw-v1-MIT.txt`. No current commercial SDK or license-check patches are included.
 
 Existing issue-only v5 snapshots migrate on opening, preserving IDs, positions and camera. Snapshots containing other v5 drawing types are rejected rather than silently losing drawings; keep a backup before migration. New v1 drawings and layouts persist in the legacy document format.
+
+For this local iteration, connections use personal API keys (one per workspace), not OAuth. This is still a single-user local board, not a multi-user hosted service.

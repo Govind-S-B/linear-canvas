@@ -1,8 +1,8 @@
 import express from "express";
-import { writeFile, rename } from "node:fs/promises";
+import { Connections } from "./connections.js";
 import { Linear } from "./linear.js";
 import { connectionPage } from "./connection.js";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
 import { Store } from "./store.js";
 import { createMcp } from "./mcp.js";
 import { inputSchema } from "./schema.js";
@@ -14,9 +14,10 @@ try {
 }
 const port = Number(process.env.PORT || 8787);
 const app = express();
-const store = await new Store(
-  resolve(process.env.BOARD_PATH || "data/board.json"),
-).init();
+const boardPath = resolve(process.env.BOARD_PATH || "data/board.json");
+const connections = await new Connections(resolve(dirname(boardPath), "connections.json")).init(process.env.LINEAR_API_KEY);
+const store = await new Store(boardPath, new Linear("")).init();
+for (const { workspace, teams } of connections.list()) await store.register(workspace, teams, connections.client(workspace.id));
 app.use((req, res, next) => {
   if (
     !["127.0.0.1", "localhost", "[::1]"].some(
@@ -49,18 +50,13 @@ app.post("/api/connect", async (req, res) => {
     return;
   }
   try {
-    const linear = new Linear(key);
-    await linear.query("query{viewer{id}}");
-    const file = new URL("../.env", import.meta.url),
-      temp = new URL("../.env.tmp", import.meta.url);
-    await writeFile(temp, "LINEAR_API_KEY=" + key + "\n", { mode: 0o600 });
-    await rename(temp, file);
-    await store.connect(linear);
-    res.json({ ok: true });
+    const { workspace, teams } = await connections.add(key);
+    await store.register(workspace, teams, connections.client(workspace.id));
+    res.json({ ok: true, workspace: workspace.name });
   } catch {
     res.status(400).json({
       error:
-        "Could not verify this key with Linear. Check access and try again. Nothing was saved.",
+        "Could not verify this key with Linear. Check access and try again. Existing connections are retained.",
     });
   }
 });

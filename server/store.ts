@@ -18,6 +18,7 @@ export class Store {
     teams: [],
     connected: false,
   };
+  private clients = new Map<string, Linear>();
   private queue: Promise<unknown> = Promise.resolve();
   constructor(
     private path: string,
@@ -31,15 +32,37 @@ export class Store {
     }
     return this;
   }
-  connect(linear: Linear) {
-    const task = this.queue.then(() => {
-      this.linear = linear;
+  register(workspace: { id: string; name: string; urlKey?: string }, teams: Board["teams"], linear: Linear) {
+    const task = this.queue.then(async () => {
+      this.clients.set(workspace.id, linear);
+      this.board.workspaces = [...(this.board.workspaces ?? []).filter(w => w.id !== workspace.id), workspace];
+      const ids = new Set(teams.map(t => t.id));
+      // Adopt old cards only when the verified workspace actually contains their team.
+      for (const issue of this.board.issues) {
+        if (!issue.workspaceId && !issue.sample && ids.has(issue.teamId)) issue.workspaceId = workspace.id;
+      }
+      this.board.teams = [...this.board.teams.filter(t => t.workspaceId !== workspace.id && !ids.has(t.id)),
+        ...teams.map(t => ({ ...t, workspaceId: workspace.id }))];
+      const available = this.board.teams.filter(t => t.workspaceId && this.clients.has(t.workspaceId));
+      if (!this.board.defaultTeamId && available.length === 1) this.board.defaultTeamId = available[0].id;
+      if (this.board.importTeamIds === undefined) this.board.importTeamIds = teams.map(t => t.id);
+      this.board.revision++;
+      await this.save();
     });
     this.queue = task.catch(() => {});
     return task;
   }
+  private clientFor(issue: Issue) {
+    if (issue.workspaceId) {
+      const client = this.clients.get(issue.workspaceId);
+      if (!client) throw new Error("Connect this issue's original workspace before pushing.");
+      return client;
+    }
+    if (this.clients.size) throw new Error("This issue has no verified workspace. Choose a destination for the draft first.");
+    return this.linear;
+  }
   view() {
-    return structuredClone({ ...this.board, connected: this.linear.connected });
+    return structuredClone({ ...this.board, connected: this.clients.size > 0 || this.linear.connected });
   }
   async save() {
     await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
@@ -72,7 +95,17 @@ export class Store {
     const previous = structuredClone(this.board);
     let results: unknown;
     try {
-      if (action === "layout") {
+      if (action === "preferences") {
+        const valid = (id: string) => this.board.teams.some(t => t.id === id && (!t.workspaceId || this.clients.has(t.workspaceId)));
+        if (input.defaultTeamId !== undefined) {
+          if (!valid(input.defaultTeamId)) throw new Error("Choose a team from a connected workspace.");
+          this.board.defaultTeamId = input.defaultTeamId;
+        }
+        if (input.importTeamIds !== undefined) {
+          if (!input.importTeamIds.every(valid)) throw new Error("Choose import teams from connected workspaces.");
+          this.board.importTeamIds = [...new Set<string>(input.importTeamIds)];
+        }
+      } else if (action === "layout") {
         this.board.snapshot = input.snapshot;
         this.board.layoutRevision = (this.board.layoutRevision ?? 0) + 1;
       } else if (action === "camera") {
@@ -106,6 +139,7 @@ export class Store {
           sample: true,
         }));
       } else if (action === "draft") {
+        input = { ...input, teamId: input.teamId ?? this.board.defaultTeamId ?? "" };
         if (!input.title?.trim()) throw new Error("Enter an issue title first.");
         if (
           input.teamId &&
@@ -115,6 +149,7 @@ export class Store {
         this.board.issues.push({
           id: randomUUID(),
           identifier: "DRAFT",
+          workspaceId: this.board.teams.find(t => t.id === input.teamId)?.workspaceId,
           title: input.title.trim(),
           description: "",
           stateId: "",
@@ -149,6 +184,7 @@ export class Store {
             throw new Error("Choose a valid team from Linear.");
           if (i.teamId !== input.teamId) i.stateId = "";
           i.teamId = input.teamId;
+          i.workspaceId = this.board.teams.find(t => t.id === input.teamId)?.workspaceId;
         }
         for (const f of fields)
           if (input[f] !== undefined) (i as any)[f] = input[f];
@@ -187,15 +223,27 @@ export class Store {
           this.board.layoutRevision = (this.board.layoutRevision ?? 0) + 1;
         }
       } else if (action === "pull") {
-        const remote = await this.linear.all();
-        const teams = await this.linear.teams();
-        const map = new Map(this.board.issues.map((i) => [i.id, i]));
-        for (const r of remote) {
-          const l = map.get(r.id);
-          map.set(r.id, l ? merge(l, r) : { ...r, baseline: values(r) });
+        const targets = this.clients.size
+          ? [...this.clients].map(([workspaceId, client]) => ({ workspaceId, client }))
+          : [{ workspaceId: undefined, client: this.linear }];
+        const selected = this.board.importTeamIds;
+        if (selected && !selected.length) throw new Error("Choose at least one import team in Connections.");
+        const map = new Map(this.board.issues.map(i => [i.id, i]));
+        for (const { workspaceId, client } of targets) {
+          const ids = selected?.filter(id => this.board.teams.some(t => t.id === id && t.workspaceId === workspaceId));
+          if (ids && !ids.length) continue;
+          const remote = await client.all(ids);
+          const teams = await client.teams();
+          for (const raw of remote) {
+            if (ids && !ids.includes(raw.teamId)) continue;
+            const r = { ...raw, workspaceId };
+            const l = map.get(r.id);
+            if (l?.workspaceId && l.workspaceId !== workspaceId) throw new Error("Issue identity conflicts across workspaces; nothing was imported.");
+            map.set(r.id, l ? merge(l, r) : { ...r, baseline: values(r) });
+          }
+          this.board.teams = [...this.board.teams.filter(t => t.workspaceId !== workspaceId), ...teams.map(t => ({ ...t, workspaceId }))];
         }
         this.board.issues = [...map.values()];
-        this.board.teams = teams;
       } else if (action === "push") {
         results = [];
         for (let index = 0; index < this.board.issues.length; index++) {
@@ -208,7 +256,10 @@ export class Store {
               throw new Error(
                 "Choose a team in issue details before pushing this draft.",
               );
-            let r = await this.linear.get(i.id);
+            const client = this.clientFor(i);
+            const scoped = (r: Issue): Issue => ({ ...r, workspaceId: i.workspaceId });
+            const found = await client.get(i.id);
+            let r = found ? scoped(found) : null;
             if (i.baseline) {
               if (!r) throw new Error("Issue unavailable; pull or reconnect.");
               i = merge(i, r);
@@ -221,9 +272,9 @@ export class Store {
               for (const f of fields)
                 if (i[f] !== i.baseline![f]) patch[f] = i[f];
               r = Object.keys(patch).length
-                ? await this.linear.update(i.id, patch)
+                ? scoped(await client.update(i.id, patch))
                 : r;
-            } else if (!r) r = await this.linear.create(i);
+            } else if (!r) r = scoped(await client.create(i));
             else {
               // A previous create may have succeeded before the response was lost.
               // Reconcile first; retain subsequent edits for an explicit second push.

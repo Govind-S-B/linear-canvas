@@ -482,3 +482,19 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 .overview-divider { height:16px; width:1px; background:#e6e6ec; margin:0 3px; }
 @keyframes overview-enter { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
 @media(prefers-reduced-motion:reduce) { .overview-panel { animation:none; } .overview-dock button { transition:none; } }
+.connections-panel { position:absolute; z-index:2500; top:58px; right:14px; width:min(420px,calc(100% - 28px)); max-height:calc(100% - 80px); overflow:auto; background:white; border:1px solid #dedee5; border-radius:12px; box-shadow:0 8px 32px #20224418; padding:20px; }
+.connections-heading { display:flex; justify-content:space-between; align-items:center; }
+.connections-heading h2 { font-size:16px; margin:0; }
+.connections-heading button { border:0; font-size:20px; padding:0 5px; }
+.connections-panel p { font-size:12px; color:#777b89; line-height:1.6; }
+.connections-panel fieldset { border:1px solid #e7e7ed; border-radius:7px; margin:16px 0; padding:10px; }
+.connections-panel legend { font-size:12px; font-weight:600; padding:0 5px; }
+.import-team { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:12px; }
+.import-team input { width:15px; height:15px; accent-color:#6463c3; }
+.import-team small { margin-left:8px; color:#858894; }
+.default-destination { display:flex; flex-direction:column; gap:7px; font-size:12px; }
+.connections-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.connections-actions button { padding:8px 10px; font-size:11px; }
+.issue-destination { font-size:11px; color:#777b89; }
+
+.search-destination { display:block; margin-top:3px; color:#858894; font-size:10px; }
