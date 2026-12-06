@@ -102,3 +102,27 @@ test("legacy issues are assigned only by a verified matching team", async()=>{
   assert.deepEqual(s.view().issues[0].baseline,values(a.issue));
  }finally{await rm(dir,{recursive:true});}
 });
+test("disconnect retains cards and layout, clears destinations, and cannot push with another key",async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'canvas-disconnect-'));
+ try{
+  const removed:string[]=[],a=fixture('A'),b=fixture('B');
+  const s=await new Store(join(dir,'board.json'),new Linear(''),async id=>{removed.push(id);}).init();
+  await s.register(a.workspace,[a.team],a.api);await s.register(b.workspace,[b.team],b.api);
+  await act(s,'preferences',{defaultTeamId:a.team.id,importTeamIds:[a.team.id,b.team.id]});
+  await act(s,'pull');await act(s,'edit',{id:a.issue.id,title:'[TEST] pending edit'});
+  await s.run('layout',{layoutRevision:0,snapshot:{positions:{kept:true}}});
+  const issues=s.view().issues;
+  await act(s,'disconnect',{workspaceId:a.workspace.id});
+  assert.deepEqual(removed,[a.workspace.id]);
+  assert.deepEqual(s.view().issues,issues);assert.deepEqual(s.view().snapshot,{positions:{kept:true}});
+  assert.equal(s.view().defaultTeamId,undefined);assert.deepEqual(s.view().importTeamIds,[b.team.id]);
+  assert.equal(s.view().workspaces?.find(w=>w.id===a.workspace.id)?.connected,false);
+  await assert.rejects(act(s,'draft',{title:'[TEST] stale destination',teamId:a.team.id}),/choose a team/);
+  const result:any=await act(s,'push');
+  assert.equal(result.results[0].ok,false);assert.match(result.results[0].message,/original workspace/);
+  assert.equal(b.calls.filter(c=>c.kind==='update').length,0);
+  await s.register(a.workspace,[a.team],a.api);
+  assert.equal(s.view().workspaces?.find(w=>w.id===a.workspace.id)?.connected,true);
+  assert.equal(s.view().issues.length,2);
+ }finally{await rm(dir,{recursive:true});}
+});

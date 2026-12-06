@@ -24,7 +24,7 @@ export type Board = {
   layoutRevision?: number;
   issues: Issue[];
   snapshot: unknown;
-  workspaces?: { id: string; name: string; urlKey?: string }[];
+  workspaces?: { id: string; name: string; urlKey?: string; connected?: boolean }[];
   defaultTeamId?: string;
   importTeamIds?: string[];
   teams: { id: string; name: string; key?: string; workspaceId?: string; states: { id: string; name: string }[] }[];
@@ -109,4 +109,8 @@ export function destinationLabel(board: Board, teamId: string) {
   const team = board.teams.find(t => t.id === teamId);
   const workspace = board.workspaces?.find(w => w.id === team?.workspaceId);
   return [workspace?.name, team?.key || team?.name].filter(Boolean).join(" / ") || "Choose destination";
+}
+
+export function availableTeams(board: Board) {
+  return board.teams.filter(t=>!t.workspaceId || board.workspaces?.some(w=>w.id===t.workspaceId && w.connected!==false));
 }

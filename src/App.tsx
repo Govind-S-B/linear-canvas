@@ -16,6 +16,7 @@ import { action, connectLinear } from "./bridge";
 import {
   dirty,
   destinationLabel,
+  availableTeams,
   changeDraft,
   draftConflicts,
   type EditKey,
@@ -29,7 +30,6 @@ export default function App() {
   const current = useRef<Board | undefined>(undefined);
   const [editor, setEditor] = useState<Editor>();
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, IssueDraft>>({});
   const unsaved = Object.keys(drafts).length > 0;
@@ -107,17 +107,8 @@ export default function App() {
         } else {
           accept(next);
         }
-        if (next.results)
-          setNotice(
-            next.results
-              .map(
-                (r) =>
-                  `${current.current?.issues.find((i) => i.id === r.id)?.identifier || "Issue"}: ${r.ok ? "saved" : r.message}`,
-              )
-              .join(" · "),
-          );
-        else if (name === "pull")
-          setNotice("Pulled Linear issues. Existing positions preserved.");
+        const failures=next.results?.filter(r=>!r.ok);
+        if(failures?.length)setError(failures.map(r=>`${current.current?.issues.find(i=>i.id===r.id)?.identifier || "Issue"}: ${r.message || "Push failed"}`).join(" · "));
       } catch (e) {
         setError(e instanceof Error ? e.message : "Operation failed");
         if (name === "edit") {
@@ -323,7 +314,6 @@ export default function App() {
       }
       accept(next);
       setError("");
-      setNotice("Refreshed saved board. Unsaved issue forms are preserved.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Refresh failed");
     }
@@ -380,7 +370,7 @@ export default function App() {
           <button onClick={() => void refresh()}>Refresh</button>
         </div>
         <div className="actions">
-          <button aria-expanded={connectionsOpen} onClick={() => setConnectionsOpen(!connectionsOpen)}>Connections</button>
+          <button aria-expanded={connectionsOpen} onClick={() => setConnectionsOpen(!connectionsOpen)}>Settings</button>
           {!board.connected && <button
             onClick={() =>
               void connectLinear().catch((e) =>
@@ -411,7 +401,7 @@ export default function App() {
         </div>
       </header>
       {connectionsOpen && <ConnectionsPanel board={board} busy={busy} run={run} refresh={refresh}
-        close={() => setConnectionsOpen(false)} connect={() => void connectLinear().catch(e => setError(e.message))} />}
+        editor={editor} close={() => setConnectionsOpen(false)} connect={() => void connectLinear().catch(e => setError(e.message))} />}
       {creating && (
         <form className="sub-actions" aria-label="New issue" onSubmit={(event) => {
           event.preventDefault();
@@ -426,7 +416,7 @@ export default function App() {
             onKeyDown={(event) => { if (event.key === "Escape") { setCreating(false); setNewTitle(""); } }} />
           {board.connected && <select aria-label="New issue destination" value={team} onChange={e => setNewTeam(e.target.value)}>
             <option value="">Choose workspace / team</option>
-            {board.teams.map(t => <option key={t.id} value={t.id}>{destinationLabel(board,t.id)}</option>)}
+            {availableTeams(board).map(t => <option key={t.id} value={t.id}>{destinationLabel(board,t.id)}</option>)}
           </select>}
           <button type="submit" disabled={busy || !newTitle.trim() || (board.connected && !team)}>Create issue</button>
           <button type="button" disabled={busy} onClick={() => { setCreating(false); setNewTitle(""); }}>Cancel</button>
@@ -487,14 +477,8 @@ export default function App() {
           Drag to arrange · Space + drag to pan · Scroll to zoom
         </div>
       </main>
-      {(error || notice || !board.connected) && (
-        <footer className={error ? "error" : ""}>
-          {error ||
-            notice ||
-            "Local mode. Connect Linear to pull your issues; sample cards are never pushed."}
-          {error && <button onClick={() => setError("")}>Dismiss</button>}
-        </footer>
-      )}
+      {error && <div className="error-toast" role="alert"><span>{error}</span><button onClick={()=>setError("")} aria-label="Dismiss error">×</button></div>}
+
     </div>
   );
 }
@@ -555,7 +539,7 @@ function IssueEditor({
     setDraft(changeDraft(draft, issue, key, value));
   }
   return (
-    <aside className="inspector">
+    <aside className="inspector" aria-label="Issue details">
       <fieldset disabled={busy} className="inspector-fields">
       <button
         className="inspector-close"
@@ -564,10 +548,7 @@ function IssueEditor({
       >
         ×
       </button>
-      <div className="eyebrow">
-        {issue.identifier} {issue.sample ? "· SAMPLE" : ""}
-      </div>
-      <h2>Issue details</h2>
+      <div className="inspector-heading"><span className="issue-id">{issue.identifier}{issue.sample ? " · Sample" : ""}</span><span className="edit-status">{draft ? "Unsaved" : dirty(issue) ? "Not pushed" : "Synced"}</span></div>
       {issue.teamId && <p className="issue-destination">{destinationLabel(board,issue.teamId)}</p>}
       {!issue.baseline && !issue.sample && (
         <label>
@@ -577,7 +558,7 @@ function IssueEditor({
             onChange={(e) => update("teamId", e.target.value)}
           >
             <option value="">Choose team after Pull</option>
-            {board.teams.map((t) => (
+            {availableTeams(board).map((t) => (
               <option key={t.id} value={t.id}>
                 {destinationLabel(board,t.id)}
               </option>
@@ -586,8 +567,8 @@ function IssueEditor({
         </label>
       )}
       <label>
-        Title
-        <input
+        <span className="sr-only">Title</span>
+        <textarea className="issue-title-input" rows={2}
           value={form.title}
           onChange={(e) => update("title", e.target.value)}
         />
@@ -631,7 +612,7 @@ function IssueEditor({
           </select>
         </label>
       </div>
-      <button
+      <div className="inspector-actions"><button
         className="primary"
         disabled={busy || !draft || !!conflicts.length || !form.title.trim()}
         onClick={() =>
@@ -646,7 +627,7 @@ function IssueEditor({
       >
         Save to canvas
       </button>
-      {draft && <button onClick={() => setDraft()}>Discard form edits</button>}
+      {draft && <button onClick={() => setDraft()}>Discard edits</button>}</div>
       {conflicts.length > 0 && (
         <div className="conflict-box">
           <b>This issue changed in another view</b>

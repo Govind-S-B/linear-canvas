@@ -3,6 +3,7 @@ import { Tldraw as LegacyTldraw, TldrawApp, Rectangle } from "@tldraw/tldraw";
 import { IssueCard } from "./LinearIssueShape";
 import type { LinearIssueShape } from "./LinearIssueShape";
 import { Overview } from "./Overview";
+import { readPreferences, preferencesKey } from "./canvasPreferences";
 
 // v1 exposes a shared rectangle utility. Keep ordinary rectangles unchanged and
 // render issue metadata through the same selectable, draggable shape primitive.
@@ -65,10 +66,26 @@ export function useValue<T>(_name:string, read:()=>T, [editor]:[Editor]):T {
   return read();
 }
 export function Tldraw({onMount}:{onMount:(editor:Editor)=>void}) {
+  const [preferences]=useState(()=>{
+    const systemDark=window.matchMedia('(prefers-color-scheme: dark)').matches;
+    try{return readPreferences(window.localStorage,systemDark);}catch{return {isDarkMode:systemDark,dockPosition:'bottom' as const};}
+  });
   const container=useRef<HTMLDivElement>(null);
   const [editor,setEditor]=useState<Editor>();
+  useEffect(()=>{
+    if(!editor)return;
+    const sync=()=>{
+      document.documentElement.dataset.theme=editor.app.settings.isDarkMode ? "dark" : "light";
+      document.documentElement.dataset.dock=editor.app.settings.dockPosition;
+      try { localStorage.setItem(preferencesKey,JSON.stringify({isDarkMode:editor.app.settings.isDarkMode,dockPosition:editor.app.settings.dockPosition})); } catch {}
+
+    };
+    sync();
+    return editor.app.useStore.subscribe((next,prev)=>{if(next.settings!==prev.settings)sync();});
+  },[editor]);
   return <div className="tl-canvas legacy-canvas" ref={container}>
-    <LegacyTldraw darkMode={false} showMultiplayerMenu={false} onMount={app=>{
+    <LegacyTldraw darkMode={preferences.isDarkMode} showMultiplayerMenu={false} onMount={app=>{
+      app.setSetting("dockPosition",preferences.dockPosition);
       const e=new Editor(app,container.current!);onMount(e);setEditor(e);
     }}/>
     {editor && <Overview editor={editor}/>}

@@ -23,6 +23,7 @@ export class Store {
   constructor(
     private path: string,
     private linear = new Linear(),
+    private disconnect?: (id: string)=>Promise<void>,
   ) {}
   async init() {
     try {
@@ -62,7 +63,7 @@ export class Store {
     return this.linear;
   }
   view() {
-    return structuredClone({ ...this.board, connected: this.clients.size > 0 || this.linear.connected });
+    return structuredClone({ ...this.board, workspaces: this.board.workspaces?.map(w=>({...w,connected:this.clients.has(w.id)})), connected: this.clients.size > 0 || this.linear.connected });
   }
   async save() {
     await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
@@ -95,7 +96,14 @@ export class Store {
     const previous = structuredClone(this.board);
     let results: unknown;
     try {
-      if (action === "preferences") {
+      if (action === "disconnect") {
+        if(!this.disconnect || !this.clients.has(input.workspaceId))throw new Error("Workspace is not connected.");
+        await this.disconnect(input.workspaceId);
+        this.clients.delete(input.workspaceId);
+        const ids=new Set(this.board.teams.filter(t=>t.workspaceId===input.workspaceId).map(t=>t.id));
+        this.board.importTeamIds=this.board.importTeamIds?.filter(id=>!ids.has(id));
+        if(ids.has(this.board.defaultTeamId ?? ""))this.board.defaultTeamId=undefined;
+      } else if (action === "preferences") {
         const valid = (id: string) => this.board.teams.some(t => t.id === id && (!t.workspaceId || this.clients.has(t.workspaceId)));
         if (input.defaultTeamId !== undefined) {
           if (!valid(input.defaultTeamId)) throw new Error("Choose a team from a connected workspace.");
@@ -143,7 +151,7 @@ export class Store {
         if (!input.title?.trim()) throw new Error("Enter an issue title first.");
         if (
           input.teamId &&
-          !this.board.teams.some((t) => t.id === input.teamId)
+          !this.board.teams.some((t) => t.id === input.teamId && (!t.workspaceId || this.clients.has(t.workspaceId)))
         )
           throw new Error("Pull teams from Linear and choose a team first.");
         this.board.issues.push({
@@ -179,7 +187,7 @@ export class Store {
         if (!i.baseline && input.teamId !== undefined) {
           if (
             input.teamId &&
-            !this.board.teams.some((t) => t.id === input.teamId)
+            !this.board.teams.some((t) => t.id === input.teamId && (!t.workspaceId || this.clients.has(t.workspaceId)))
           )
             throw new Error("Choose a valid team from Linear.");
           if (i.teamId !== input.teamId) i.stateId = "";
@@ -227,7 +235,7 @@ export class Store {
           ? [...this.clients].map(([workspaceId, client]) => ({ workspaceId, client }))
           : [{ workspaceId: undefined, client: this.linear }];
         const selected = this.board.importTeamIds;
-        if (selected && !selected.length) throw new Error("Choose at least one import team in Connections.");
+        if (selected && !selected.length) throw new Error("Choose at least one import team in Settings.");
         const map = new Map(this.board.issues.map(i => [i.id, i]));
         for (const { workspaceId, client } of targets) {
           const ids = selected?.filter(id => this.board.teams.some(t => t.id === id && t.workspaceId === workspaceId));

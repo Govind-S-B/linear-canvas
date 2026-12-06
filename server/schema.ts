@@ -3,6 +3,7 @@ export const inputSchema = z.object({
   action: z.enum([
     "get",
     "preferences",
+    "disconnect",
     "layout",
     "camera",
     "sample",
@@ -13,6 +14,7 @@ export const inputSchema = z.object({
     "pull",
     "push",
   ]),
+  workspaceId: z.string().min(1).optional(),
   defaultTeamId: z.string().optional(),
   importTeamIds: z.array(z.string()).optional(),
   revision: z.number().int().nonnegative().optional(),

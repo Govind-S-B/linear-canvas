@@ -26,5 +26,12 @@ test("connections are verified, additive, privately stored and safely refreshed"
   assert.equal((await stat(path)).mode & 0o777,0o600);
   const reopened=await new Connections(path).init("unused-legacy-key");
   assert.deepEqual(reopened.list(),c.list());
+  await reopened.remove("workspace-a");
+  assert.throws(()=>reopened.client("workspace-a"),/original workspace/);
+  assert.equal(reopened.list().length,1);
+  await reopened.remove("workspace-b");
+  const empty=await new Connections(path).init("a-secret");
+  assert.deepEqual(empty.list(),[],"a removed key must not return from legacy env on restart");
+  assert.equal(await readFile(path,"utf8"),"[]");
  }finally{globalThis.fetch=original;await rm(dir,{recursive:true});}
 });

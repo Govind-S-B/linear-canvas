@@ -9,9 +9,10 @@ export class Connections {
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private path: string) {}
   async init(legacyKey?: string) {
-    try { this.entries = JSON.parse(await readFile(this.path, "utf8")); }
+    let exists=false;
+    try { this.entries = JSON.parse(await readFile(this.path, "utf8")); exists=true; }
     catch (e: any) { if (e.code !== "ENOENT") throw e; }
-    if (!this.entries.length && legacyKey) await this.add(legacyKey);
+    if (!exists && legacyKey) await this.add(legacyKey);
     return this;
   }
   list() { return this.entries.map(({ key, teams, ...workspace }) => ({ workspace, teams })); }
@@ -19,6 +20,17 @@ export class Connections {
     const connection = this.entries.find(c => c.id === id);
     if (!connection) throw new Error("Connect this issue's original workspace before pushing.");
     return new Linear(connection.key);
+  }
+  remove(id: string) {
+    const task=this.queue.then(async()=>{
+      if(!this.entries.some(c=>c.id===id))throw new Error("Workspace is not connected.");
+      const next=this.entries.filter(c=>c.id!==id);
+      await writeFile(this.path+".tmp",JSON.stringify(next),{mode:0o600});
+      await rename(this.path+".tmp",this.path);
+      this.entries=next;
+    });
+    this.queue=task.catch(()=>{});
+    return task;
   }
   add(key: string) {
     const task = this.queue.then(async () => {

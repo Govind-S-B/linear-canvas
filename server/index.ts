@@ -16,7 +16,7 @@ const port = Number(process.env.PORT || 8787);
 const app = express();
 const boardPath = resolve(process.env.BOARD_PATH || "data/board.json");
 const connections = await new Connections(resolve(dirname(boardPath), "connections.json")).init(process.env.LINEAR_API_KEY);
-const store = await new Store(boardPath, new Linear("")).init();
+const store = await new Store(boardPath, new Linear(""), id=>connections.remove(id)).init();
 for (const { workspace, teams } of connections.list()) await store.register(workspace, teams, connections.client(workspace.id));
 app.use((req, res, next) => {
   if (

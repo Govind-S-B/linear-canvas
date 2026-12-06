@@ -1,6 +1,6 @@
 # Linear Canvas
 
-A light-mode spatial issue board built on tldraw. Arrange Linear-style cards freely, focus a cluster, and navigate with zoom, search and a minimap. Runs locally in your browser or as a Codex desktop MCP App with a sidebar entry.
+A spatial issue board with light and dark themes built on tldraw. Arrange Linear-style cards freely, focus a cluster, and navigate with zoom, search and a minimap. Runs locally in your browser or as a Codex desktop MCP App with a sidebar entry.
 
 **Early preview (0.2.0).** Manual Pull/Push, single user, no background synchronization. Live Linear synchronization still needs end-to-end validation with a connected workspace.
 
@@ -32,14 +32,16 @@ This is a local plugin installation, not a hosted service or a public plugin-sto
 
 ## Connect and use
 
-1. Click **Connect Linear**, enter a personal API key on the local setup page, and verify it. Each verified workspace key stays in mode-600 `data/connections.json`, excluded from Git and app responses. Adding a workspace keeps previous connections. Alternatively run `python3 scripts/connect.py` with the server running.
-2. Return to **Connections → Refresh connections**, select the teams to import, and save a default workspace/team for new issues. **Pull** loads selected teams into the same canvas; existing cards and positions are preserved even when a team is unchecked.
+1. Open **Settings → Add workspace**, enter a personal API key on the local setup page, and verify it. Each verified workspace key stays in mode-600 `data/connections.json`, excluded from Git and app responses. Adding a workspace keeps previous connections. Alternatively run `python3 scripts/connect.py` with the server running.
+2. Return to **Settings → Refresh connections**, select the teams to import, and save a default workspace/team for new issues. **Pull** loads selected teams into the same canvas; existing cards and positions are preserved even when a team is unchecked.
 3. Drag cards to arrange them. Space + drag pans; zoom controls and the minimap navigate. Search focuses a card and restores it if hidden.
 4. Select a card, edit its fields, then **Save to canvas**. **Push** explicitly sends changed fields and creates drafts in their chosen destination. Every issue retains its workspace ID; Push uses that workspace’s credential and never falls back to another connection. Saving on the canvas alone does not update Linear.
 
 Unsaved issue forms survive closing details, selecting another card and the in-app Refresh button. They do not survive closing/reloading the browser page. Pull/Push are disabled until those forms are saved. A new issue opens its details immediately.
 
-Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. Navigation uses the MIT tldraw v1 toolbar and a collapsible custom minimap.
+Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. Navigation uses the MIT tldraw v1 toolbar and a collapsible custom minimap. The map opens inward from the native dock on all four sides. Appearance and dock preferences follow the native menu and Settings, and persist in browser storage when available.
+
+**Settings** manages import teams and the default destination. Add or replace API keys on the private local setup page. **Disconnect** removes a credential from `data/connections.json` while retaining cards, pending edits, and workspace labels; it does not revoke the key in Linear. Reconnect and choose import teams to resume synchronization. Routine success messages do not occupy canvas space; failures remain visible as dismissible alerts.
 
 Multiple views share one server-owned board but do not live-broadcast changes. Camera changes do not invalidate issue edits. Independent field edits can merge; conflicting field changes require an explicit choice. Stale layout saves are rejected; Refresh loads the saved layout while retaining issue forms.
 
@@ -52,7 +54,7 @@ Multiple views share one server-owned board but do not live-broadcast changes. C
 - `server/mcp.ts`, `server/stdio.ts`: MCP tools, resource and local process integration.
 - `plugin/manifest.json`, `scripts/install-plugin.mjs`: portable plugin template and installer.
 
-Private state is in `data/board.json`; workspace credentials are in `data/connections.json`. An existing `.env` key is migrated on first startup when no connections exist. Both are ignored by Git. Back up the data directory before upgrades. `BOARD_PATH` and `PORT` can override local defaults; embedded Connect currently uses default port 8787.
+Private state is in `data/board.json`; workspace credentials are in `data/connections.json`. An existing `.env` key is migrated on first startup when the connections file does not yet exist. Both are ignored by Git. Back up the data directory before upgrades. `BOARD_PATH` and `PORT` can override local defaults; embedded Connect currently uses default port 8787.
 
 ## Develop, version and publish
 

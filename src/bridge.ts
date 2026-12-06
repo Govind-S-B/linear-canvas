@@ -46,7 +46,8 @@ export async function expand() {
 }
 
 export async function connectLinear() {
-  const url = "http://127.0.0.1:8787/connect";
+  const path = "/connect?theme=" + (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  const url = "http://127.0.0.1:8787" + path;
   if (bridge) await bridge.openLink({ url });
-  else window.open("/connect", "_blank", "noopener");
+  else window.open(path, "_blank", "noopener");
 }
