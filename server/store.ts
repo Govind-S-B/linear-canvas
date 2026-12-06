@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { Linear } from "./linear.js";
 import {
   fields,
+  sameValue,
+  type Review,
   values,
   merge,
   dirty,
@@ -18,6 +20,7 @@ export class Store {
     teams: [],
     connected: false,
   };
+  private reviews=new Map<string,{revision:number;created:number;review:Review;teams:Board["teams"]}>();
   private clients = new Map<string, Linear>();
   private queue: Promise<unknown> = Promise.resolve();
   constructor(
@@ -43,7 +46,10 @@ export class Store {
         if (!issue.workspaceId && !issue.sample && ids.has(issue.teamId)) issue.workspaceId = workspace.id;
       }
       this.board.teams = [...this.board.teams.filter(t => t.workspaceId !== workspace.id && !ids.has(t.id)),
-        ...teams.map(t => ({ ...t, workspaceId: workspace.id }))];
+        ...teams.map(t => {
+          const cached=this.board.teams.find(old=>old.id===t.id);
+          return { ...t, labels:t.labels??cached?.labels, states:t.states.map(state=>({...cached?.states.find(old=>old.id===state.id),...state})), workspaceId:workspace.id };
+        })];
       const available = this.board.teams.filter(t => t.workspaceId && this.clients.has(t.workspaceId));
       if (!this.board.defaultTeamId && available.length === 1) this.board.defaultTeamId = available[0].id;
       if (this.board.importTeamIds === undefined) this.board.importTeamIds = teams.map(t => t.id);
@@ -93,6 +99,14 @@ export class Store {
       throw new Error(
         "Board changed in another window. Reload before saving; your unsaved form is preserved.",
       );
+    if(action==='preview')return this.preview(input.direction);
+    let plan: ReturnType<typeof this.reviews.get>;
+    if(input.reviewToken){
+      plan=this.reviews.get(input.reviewToken);
+      if(!plan || plan.review.direction!==action || plan.revision!==this.board.revision || Date.now()-plan.created>600000)throw new Error('This review is out of date. Review changes again.');
+      if(!Array.isArray(input.issueIds) || input.issueIds.some((id:string)=>!plan!.review.rows.some(r=>r.id===id)))throw new Error('Choose issues from this review.');
+      this.reviews.delete(input.reviewToken);
+    }
     const previous = structuredClone(this.board);
     let results: unknown;
     try {
@@ -165,6 +179,7 @@ export class Store {
           teamId: input.teamId || "",
           status: "Draft",
           labels: [],
+          labelIds: [],
           assignee: "",
           baseline: null,
           conflicts: [],
@@ -176,8 +191,8 @@ export class Store {
             if (
               input[field] !== undefined &&
               (!(field in input.expected) ||
-                (input.expected[field] !== i[field] &&
-                  input[field] !== i[field]))
+                (!sameValue(input.expected[field], i[field]) &&
+                  !sameValue(input[field], i[field])))
             )
               throw new Error(
                 "This issue changed in another view. Review the current values below before keeping your edits.",
@@ -190,7 +205,7 @@ export class Store {
             !this.board.teams.some((t) => t.id === input.teamId && (!t.workspaceId || this.clients.has(t.workspaceId)))
           )
             throw new Error("Choose a valid team from Linear.");
-          if (i.teamId !== input.teamId) i.stateId = "";
+          if (i.teamId !== input.teamId) { i.stateId = "";i.labelIds=[];i.labels=[]; }
           i.teamId = input.teamId;
           i.workspaceId = this.board.teams.find(t => t.id === input.teamId)?.workspaceId;
         }
@@ -201,6 +216,12 @@ export class Store {
         const team = this.board.teams.find((t) => t.id === i.teamId);
         if (i.stateId && team && !team.states.some((s) => s.id === i.stateId))
           throw new Error("Status must belong to the chosen team.");
+        if(input.labelIds!==undefined){
+          const catalog=team?.labels ?? [];
+          if(input.labelIds.some((id:string)=>!catalog.some(l=>l.id===id) && !previous.issues.find(p=>p.id===i.id)?.labelIds?.includes(id)))throw new Error('Choose labels belonging to this issue’s team. Pull to refresh labels.');
+          i.labelIds=[...new Set<string>(input.labelIds)];
+          i.labels=i.labelIds.map(id=>catalog.find(l=>l.id===id)?.name ?? previous.issues.find(p=>p.id===i.id)?.labels[previous.issues.find(p=>p.id===i.id)!.labelIds!.indexOf(id)] ?? id);
+        }
         i.status =
           this.board.teams
             .find((t) => t.id === i.teamId)
@@ -212,6 +233,7 @@ export class Store {
           throw new Error("Choose local or remote values explicitly.");
         for (const f of i.conflicts)
           if (input.choice === "remote") (i as any)[f] = i.remote[f];
+        if(i.conflicts.includes('labelIds') && input.choice==='remote')i.labels=(i.labelIds??[]).map(id=>this.board.teams.find(t=>t.id===i.teamId)?.labels?.find(l=>l.id===id)?.name??id);
         i.conflicts = [];
         i.remote = undefined;
         i.status =
@@ -230,6 +252,11 @@ export class Store {
           if (snapshot.knownIds) snapshot.knownIds = snapshot.knownIds.filter((id: string) => id !== input.id);
           this.board.layoutRevision = (this.board.layoutRevision ?? 0) + 1;
         }
+      } else if (action === "pull" && plan) {
+        const map=new Map(this.board.issues.map(i=>[i.id,i]));
+        for(const row of plan.review.rows)if(input.issueIds.includes(row.id))map.set(row.id,row.after);
+        this.board.issues=[...map.values()];
+        this.board.teams=plan.teams;
       } else if (action === "pull") {
         const targets = this.clients.size
           ? [...this.clients].map(([workspaceId, client]) => ({ workspaceId, client }))
@@ -256,7 +283,7 @@ export class Store {
         results = [];
         for (let index = 0; index < this.board.issues.length; index++) {
           let i = this.board.issues[index];
-          if (i.sample || !dirty(i)) continue;
+          if (i.sample || !dirty(i) || (plan && !input.issueIds.includes(i.id))) continue;
           try {
             if (i.conflicts.length)
               throw new Error("Resolve conflicts before pushing.");
@@ -268,6 +295,11 @@ export class Store {
             const scoped = (r: Issue): Issue => ({ ...r, workspaceId: i.workspaceId });
             const found = await client.get(i.id);
             let r = found ? scoped(found) : null;
+            if(plan){
+              const reviewed=plan.review.rows.find(row=>row.id===i.id)!;
+              if(reviewed.error)throw new Error(reviewed.error);
+              if((!r !== !reviewed.remote) || (r && reviewed.remote && fields.some(f=>!sameValue(r![f],reviewed.remote![f]))))throw new Error('Linear changed since this review. Review again before pushing.');
+            }
             if (i.baseline) {
               if (!r) throw new Error("Issue unavailable; pull or reconnect.");
               i = merge(i, r);
@@ -278,7 +310,7 @@ export class Store {
                 );
               const patch: Record<string, unknown> = {};
               for (const f of fields)
-                if (i[f] !== i.baseline![f]) patch[f] = i[f];
+                if (!sameValue(i[f], i.baseline![f])) patch[f] = i[f];
               r = Object.keys(patch).length
                 ? scoped(await client.update(i.id, patch))
                 : r;
@@ -320,6 +352,45 @@ export class Store {
       this.board = previous;
       throw e;
     }
+  }
+  private async preview(direction: 'pull'|'push') {
+    if(!['pull','push'].includes(direction))throw new Error('Choose Pull or Push.');
+    const review:Review={token:randomUUID(),direction,rows:[]};
+    let teams=structuredClone(this.board.teams);
+    if(direction==='pull'){
+      const selected=this.board.importTeamIds;
+      if(selected && !selected.length)throw new Error('Choose at least one import team in Settings.');
+      const targets=this.clients.size?[...this.clients].map(([workspaceId,client])=>({workspaceId,client})):[{workspaceId:undefined,client:this.linear}];
+      for(const {workspaceId,client} of targets){
+        const ids=selected?.filter(id=>teams.some(t=>t.id===id&&t.workspaceId===workspaceId));
+        if(ids&&!ids.length)continue;
+        const remote=await client.all(ids), nextTeams=await client.teams();
+        teams=[...teams.filter(t=>t.workspaceId!==workspaceId),...nextTeams.map(t=>({...t,workspaceId}))];
+        for(const raw of remote){
+          if(ids&&!ids.includes(raw.teamId))continue;
+          const r={...raw,workspaceId}, local=this.board.issues.find(i=>i.id===r.id);
+          if(local?.workspaceId && local.workspaceId!==workspaceId)throw new Error('Issue identity conflicts across workspaces.');
+          const after=local?merge(local,r):{...r,baseline:values(r)};
+          if(!local || fields.some(f=>!sameValue(local[f],after[f])) || JSON.stringify(local.labels)!==JSON.stringify(after.labels) || (!local.baseline!==!after.baseline) || (local.baseline&&after.baseline&&fields.some(f=>!sameValue(local.baseline![f],after.baseline![f]))) || JSON.stringify(local.conflicts)!==JSON.stringify(after.conflicts))review.rows.push({id:r.id,before:local??null,after,remote:r,conflicts:after.conflicts});
+        }
+      }
+    } else {
+      for(const issue of this.board.issues.filter(i=>!i.sample&&dirty(i))){
+        const before=issue.baseline?{...issue,...issue.baseline}:null;
+        const row:Review['rows'][number]={id:issue.id,before,after:issue,conflicts:[...issue.conflicts]};
+        try{
+          row.remote=await this.clientFor(issue).get(issue.id);
+          if(issue.baseline&&!row.remote)throw new Error('Issue is unavailable in Linear.');
+          if(row.remote)row.conflicts=merge(issue,row.remote).conflicts;
+          if(!issue.baseline&&!issue.teamId)throw new Error('Choose a team before pushing this draft.');
+        }catch(e){row.error=e instanceof Error?e.message:'Could not check Linear.';}
+        review.rows.push(row);
+      }
+    }
+    for(const [token,plan] of this.reviews)if(Date.now()-plan.created>600000)this.reviews.delete(token);
+    while(this.reviews.size>=20)this.reviews.delete(this.reviews.keys().next().value!);
+    this.reviews.set(review.token,{revision:this.board.revision,created:Date.now(),review:structuredClone(review),teams});
+    return {...this.view(),teams,review};
   }
   private find(id: string) {
     const i = this.board.issues.find((i) => i.id === id);

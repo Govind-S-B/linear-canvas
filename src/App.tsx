@@ -1,3 +1,6 @@
+import { SyncReview } from "./SyncReview";
+import { historyInput } from "./issueHistory";
+import { statusTone } from "./LinearIssueShape";
 import { ConnectionsPanel } from "./ConnectionsPanel";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -23,6 +26,8 @@ import {
   type IssueDraft,
   type Board,
   type Issue,
+  type Review,
+  type Field,
 } from "./types";
 
 export default function App() {
@@ -48,6 +53,9 @@ export default function App() {
   const focusAfter = useRef<string | undefined>(undefined);
   const cameraTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastCamera = useRef("");
+  const [openIssue,setOpenIssue]=useState<string>();
+  const [review,setReview]=useState<Review>();
+  const [reviewBoard,setReviewBoard]=useState<Board>();
   const [query, setQuery] = useState("");
   const [connectionsOpen, setConnectionsOpen] = useState(false);
   const [newTeam, setNewTeam] = useState("");
@@ -67,7 +75,7 @@ export default function App() {
       .then(accept)
       .catch((e) => setError(e.message));
   }, []);
-  function run(name: string, input: object = {}): Promise<void> {
+  function run(name: string, input: object = {}, recordHistory=true): Promise<void> {
     if ((name === "pull" || name === "push") && unsaved) {
       setError("Save your issue edits to the canvas before Pull or Push.");
       return Promise.reject(new Error("Unsaved issue edits"));
@@ -92,6 +100,10 @@ export default function App() {
             : {}),
           ...input,
         });
+        if(name==='edit'&&recordHistory&&editor){
+          const previous=before?.issues.find(i=>i.id===(input as any).id), updated=next.issues.find(i=>i.id===(input as any).id);
+          if(previous&&updated){applying.current=true;try{editor.recordIssueEdit(previous,updated);}finally{applying.current=false;}}
+        }
         if (name === "layout") layoutVersion.current = next.layoutRevision ?? 0;
         if (["sample", "pull", "draft"].includes(name))
           persistGenerated.current = true;
@@ -150,8 +162,9 @@ export default function App() {
           title: i.title,
           status: i.status,
           priority: i.priority,
-          labels: [(board.teams.length > 1 ? destinationLabel(board, i.teamId) : ""), ...i.labels].filter(Boolean).join(" · "),
-          assignee: i.assignee,
+          labels: i.labels.join(" · "),
+          source:board.teams.length>1?destinationLabel(board,i.teamId):"",
+          statusType:board.teams.find(t=>t.id===i.teamId)?.states.find(s=>s.id===i.stateId)?.type,
           dirty: dirty(i),
           conflict: !!i.conflicts.length,
           sample: !!i.sample,
@@ -203,7 +216,7 @@ export default function App() {
     if (focusAfter.current) {
       const id = focusAfter.current;
       focusAfter.current = undefined;
-      focus(id);
+      focus(id);setOpenIssue(id);
     }
     pullOrigin.current = null;
     const shouldPersist = persistGenerated.current && (changed || !(board.snapshot as any)?.document?.legacy);
@@ -277,8 +290,9 @@ export default function App() {
           title: issue.title,
           status: issue.status,
           priority: issue.priority,
-          labels: [(current.current && current.current.teams.length > 1 ? destinationLabel(current.current, issue.teamId) : ""), ...issue.labels].filter(Boolean).join(" · "),
-          assignee: issue.assignee,
+          labels: issue.labels.join(" · "),
+          source:current.current && current.current.teams.length>1?destinationLabel(current.current,issue.teamId):"",
+          statusType:current.current?.teams.find(t=>t.id===issue.teamId)?.states.find(s=>s.id===issue.stateId)?.type,
           dirty: dirty(issue),
           conflict: !!issue.conflicts.length,
           sample: !!issue.sample,
@@ -317,6 +331,27 @@ export default function App() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Refresh failed");
     }
+  }
+  useEffect(()=>{
+    if(!editor)return;
+    const open=(event:Event)=>{const id=(event as CustomEvent<string>).detail;editor.app.setEditingId();editor.select(createShapeId(id));setOpenIssue(id);};
+    editor.container.addEventListener('open-issue',open);
+    return()=>editor.container.removeEventListener('open-issue',open);
+  },[editor]);
+  if(editor){
+    editor.onHistory=async(edit,direction)=>{if(edit)await run('edit',historyInput(edit,direction),false);};
+    editor.onReconcile=()=>{if(current.current)accept({...current.current,issues:[...current.current.issues]});};
+  }
+  async function prepareReview(direction:'pull'|'push'){
+    setBusy(true);setError('');
+    try{await queue.current;const next=await action('preview',{direction,revision:current.current?.revision});setReviewBoard(next);setReview(next.review);}
+    catch(e){setError(e instanceof Error?e.message:'Review failed');}
+    finally{setBusy(false);}
+  }
+  async function revertReview(issue:Issue,key?:Field){
+    if(key && issue.baseline)await run('edit',{id:issue.id,[key]:issue.baseline[key]??[],expected:{[key]:issue[key]??[]}});
+    else await run('remove',{id:issue.id});
+    await prepareReview('push');
   }
   if (!board)
     return <div className="loading">{error || "Opening your canvas…"}</div>;
@@ -386,14 +421,14 @@ export default function App() {
           </button>}
           <button
             disabled={busy || unsaved}
-            onClick={() => void run("pull").catch(() => {})}
+            onClick={() => void prepareReview("pull")}
           >
             ↓ Pull
           </button>
           <button
             className="primary"
             disabled={busy || unsaved || !board.connected}
-            onClick={() => void run("push").catch(() => {})}
+            onClick={() => void prepareReview("push")}
           >
             ↑ Push{" "}
             {board.issues.filter((i) => !i.sample && dirty(i)).length || ""}
@@ -426,7 +461,7 @@ export default function App() {
         <div className="save-first" role="status">
           Save your issue edits before Pull or Push.{" "}
           {Object.keys(drafts).map((id) => (
-            <button key={id} onClick={() => focus(id)}>
+            <button key={id} onClick={() => {focus(id);setOpenIssue(id);}}>
               {board.issues.find((i) => i.id === id)?.identifier || "Draft"} ·
               unsaved
             </button>
@@ -451,7 +486,7 @@ export default function App() {
             <button
               className="primary"
               onClick={() =>
-                void run(board.connected ? "pull" : "sample").catch(() => {})
+                board.connected ? void prepareReview("pull") : void run("sample").catch(() => {})
               }
             >
               {board.connected
@@ -463,7 +498,7 @@ export default function App() {
         )}
         {editor && (
           <>
-            <Inspector
+            <Inspector openIssue={openIssue} close={()=>setOpenIssue(undefined)}
               drafts={drafts}
               setDraft={setDraft}
               editor={editor}
@@ -477,12 +512,14 @@ export default function App() {
           Drag to arrange · Space + drag to pan · Scroll to zoom
         </div>
       </main>
+      {review && reviewBoard && <SyncReview board={reviewBoard} review={review} busy={busy} close={()=>setReview(undefined)} revert={(issue,key)=>void revertReview(issue,key).catch(()=>{})} confirm={ids=>void run(review.direction,{reviewToken:review.token,issueIds:ids}).then(()=>setReview(undefined)).catch(()=>{setReview(undefined);})}/>}
       {error && <div className="error-toast" role="alert"><span>{error}</span><button onClick={()=>setError("")} aria-label="Dismiss error">×</button></div>}
 
     </div>
   );
 }
 function Inspector({
+  openIssue,close,
   drafts,
   setDraft,
   editor,
@@ -490,6 +527,7 @@ function Inspector({
   run,
   busy,
 }: {
+  openIssue?:string;close:()=>void;
   drafts: Record<string, IssueDraft>;
   setDraft: (id: string, draft?: IssueDraft) => void;
   editor: Editor;
@@ -502,13 +540,14 @@ function Inspector({
     () => editor.getOnlySelectedShapeId(),
     [editor],
   );
-  const issue = board.issues.find((i) => createShapeId(i.id) === selected);
+  useEffect(()=>{if(openIssue&&selected!==createShapeId(openIssue))close();},[selected,openIssue]);
+  const issue = board.issues.find((i) => i.id===openIssue);
   return issue ? (
     <IssueEditor
       draft={drafts[issue.id]}
       setDraft={(draft) => setDraft(issue.id, draft)}
       key={issue.id}
-      close={() => editor.selectNone()}
+      close={close}
       issue={issue}
       board={board}
       run={run}
@@ -535,7 +574,7 @@ function IssueEditor({
 }) {
   const form = { ...issue, ...draft?.patch };
   const conflicts = draftConflicts(draft, issue);
-  function update(key: EditKey, value: string | number) {
+  function update(key: EditKey, value: string | number | string[]) {
     setDraft(changeDraft(draft, issue, key, value));
   }
   return (
@@ -583,7 +622,7 @@ function IssueEditor({
       </label>
       <div className="form-row">
         <label>
-          Status
+          <span className="issue-status" data-tone={statusTone(board.teams.find(t=>t.id===form.teamId)?.states.find(s=>s.id===form.stateId)?.name||form.status,board.teams.find(t=>t.id===form.teamId)?.states.find(s=>s.id===form.stateId)?.type)}>Status</span>
           <select
             value={form.stateId}
             onChange={(e) => update("stateId", e.target.value)}
@@ -612,6 +651,10 @@ function IssueEditor({
           </select>
         </label>
       </div>
+      <fieldset className="issue-label-picker"><legend>Labels</legend>
+        {(board.teams.find(t=>t.id===form.teamId)?.labels??[]).map(label=><label key={label.id}><input type="checkbox" checked={(form.labelIds??[]).includes(label.id)} onChange={e=>update('labelIds',e.target.checked?[...(form.labelIds??[]),label.id]:(form.labelIds??[]).filter(id=>id!==label.id))}/>{label.name}</label>)}
+        {!board.teams.find(t=>t.id===form.teamId)?.labels?.length&&<p className="muted">{form.labels.length?form.labels.join(' · '):'No labels yet. Pull to load available labels.'}</p>}
+      </fieldset>
       <div className="inspector-actions"><button
         className="primary"
         disabled={busy || !draft || !!conflicts.length || !form.title.trim()}

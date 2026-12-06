@@ -2,6 +2,7 @@ import { z } from "zod";
 export const inputSchema = z.object({
   action: z.enum([
     "get",
+    "preview",
     "preferences",
     "disconnect",
     "layout",
@@ -14,6 +15,10 @@ export const inputSchema = z.object({
     "pull",
     "push",
   ]),
+  direction: z.enum(["pull","push"]).optional(),
+  reviewToken:z.string().optional(),
+  issueIds:z.array(z.string().uuid()).optional(),
+  labelIds:z.array(z.string()).optional(),
   workspaceId: z.string().min(1).optional(),
   defaultTeamId: z.string().optional(),
   importTeamIds: z.array(z.string()).optional(),
@@ -26,6 +31,7 @@ export const inputSchema = z.object({
       stateId: z.string().optional(),
       teamId: z.string().optional(),
       priority: z.number().optional(),
+      labelIds:z.array(z.string()).optional(),
     })
     .optional(),
   camera: z

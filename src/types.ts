@@ -1,10 +1,11 @@
-export const fields = ["title", "description", "stateId", "priority"] as const;
+export const fields = ["title", "description", "stateId", "priority", "labelIds"] as const;
 export type Field = (typeof fields)[number];
 export type Values = {
   title: string;
   description: string;
   stateId: string;
   priority: number;
+  labelIds?: string[];
 };
 export type Issue = Values & {
   id: string;
@@ -27,11 +28,11 @@ export type Board = {
   workspaces?: { id: string; name: string; urlKey?: string; connected?: boolean }[];
   defaultTeamId?: string;
   importTeamIds?: string[];
-  teams: { id: string; name: string; key?: string; workspaceId?: string; states: { id: string; name: string }[] }[];
+  teams: { id: string; name: string; key?: string; workspaceId?: string; labels?: {id:string;name:string;color?:string}[]; states: { id: string; name: string; color?:string; type?:string }[] }[];
   connected: boolean;
 };
 export function dirty(i: Issue) {
-  return !i.baseline || fields.some((f) => i[f] !== i.baseline![f]);
+  return !i.baseline || fields.some((f) => !sameValue(i[f], i.baseline![f]));
 }
 export function values(i: Values): Values {
   return {
@@ -39,6 +40,7 @@ export function values(i: Values): Values {
     description: i.description,
     stateId: i.stateId,
     priority: i.priority,
+    labelIds: i.labelIds ?? [],
   };
 }
 export function merge(local: Issue, remote: Issue): Issue {
@@ -51,17 +53,18 @@ export function merge(local: Issue, remote: Issue): Issue {
   for (const f of fields) {
     if (!local.baseline) {
       if (f === "stateId" && !local.stateId) continue;
-      if (local[f] !== remote[f]) result.conflicts.push(f);
+      if (!sameValue(local[f], remote[f])) result.conflicts.push(f);
       (result as any)[f] = local[f];
-    } else if (local[f] !== local.baseline[f]) {
+    } else if (!sameValue(local[f], local.baseline[f])) {
       if (
-        (remote[f] !== local.baseline[f] || local.conflicts.includes(f)) &&
-        remote[f] !== local[f]
+        (!sameValue(remote[f], local.baseline[f]) || local.conflicts.includes(f)) &&
+        !sameValue(remote[f], local[f])
       )
         result.conflicts.push(f);
       (result as any)[f] = local[f];
     }
   }
+  if (!sameValue(result.labelIds,remote.labelIds))result.labels=local.labels;
   if (result.stateId !== remote.stateId) result.status = local.status;
   return result;
 }
@@ -75,7 +78,7 @@ export function changeDraft(
   draft: IssueDraft | undefined,
   issue: Issue,
   key: EditKey,
-  value: string | number,
+  value: string | number | string[],
 ): IssueDraft {
   const next: IssueDraft = {
     patch: { ...draft?.patch },
@@ -85,9 +88,10 @@ export function changeDraft(
     ? [
         [key, value],
         ["stateId", ""],
+        ["labelIds", []],
       ]
-    : [[key, value]]) as [EditKey, string | number][]) {
-    if (!(field in next.expected)) (next.expected as any)[field] = issue[field];
+    : [[key, value]]) as [EditKey, string | number | string[]][]) {
+    if (!(field in next.expected)) (next.expected as any)[field] = issue[field] ?? (field==='labelIds'?[]:issue[field]);
     (next.patch as any)[field] = updated;
   }
   return next;
@@ -99,8 +103,8 @@ export function draftConflicts(
   return draft
     ? (Object.keys(draft.patch).filter(
         (key) =>
-          draft.expected[key as EditKey] !== issue[key as EditKey] &&
-          draft.patch[key as EditKey] !== issue[key as EditKey],
+          !sameValue(draft.expected[key as EditKey], issue[key as EditKey]) &&
+          !sameValue(draft.patch[key as EditKey], issue[key as EditKey]),
       ) as EditKey[])
     : [];
 }
@@ -114,3 +118,9 @@ export function destinationLabel(board: Board, teamId: string) {
 export function availableTeams(board: Board) {
   return board.teams.filter(t=>!t.workspaceId || board.workspaces?.some(w=>w.id===t.workspaceId && w.connected!==false));
 }
+
+export function sameValue(a: unknown,b: unknown) {
+  if(Array.isArray(a)||Array.isArray(b))return JSON.stringify([...(a as string[] ?? [])].sort())===JSON.stringify([...(b as string[] ?? [])].sort());
+  return a===b;
+}
+export type Review = { token:string; direction:'pull'|'push'; rows:{id:string; before:Issue|null; after:Issue; remote?:Issue|null; conflicts:string[]; error?:string}[]; };

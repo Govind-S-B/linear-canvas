@@ -139,3 +139,46 @@ main:has(.overview-panel) .canvas-hint { visibility:hidden; }
   .inspector { padding:14px; }
   .connections-panel { top:100px; max-height:calc(100% - 112px); }
 }
+/* Status is the only semantic color on an issue card. */
+.issue-status { display:inline-flex; align-items:center; gap:5px; color:var(--muted); }
+.issue-status[data-tone="progress"] { color:#9b7100; }
+.issue-status[data-tone="done"] { color:#278349; }
+.issue-status[data-tone="todo"] { color:#426caf; }
+.issue-status[data-tone="canceled"] { color:#897e85; }
+:root[data-theme="dark"] .issue-status[data-tone="progress"] { color:#eac65b; }
+:root[data-theme="dark"] .issue-status[data-tone="done"] { color:#7dce9b; }
+:root[data-theme="dark"] .issue-status[data-tone="todo"] { color:#98bafb; }
+:root[data-theme="dark"] .issue-status[data-tone="canceled"] { color:#b5a6af; }
+.labels { display:flex; gap:4px; max-width:calc(100% - 32px); overflow:hidden; white-space:nowrap; align-items:center; }
+.label-chip { border:1px solid var(--border); border-radius:4px; padding:2px 5px; background:var(--input); color:var(--muted); }
+.card-source { overflow:hidden; text-overflow:ellipsis; }
+.issue-label-picker { border:0; border-top:1px solid var(--border); padding:12px 0; margin:0 0 12px; max-height:150px; overflow:auto; }
+.issue-label-picker legend { font-size:11px; color:var(--muted); padding:0 6px 0 0; }
+.inspector .issue-label-picker label { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; padding:5px 0; color:var(--text); font-size:12px; }
+.inspector .issue-label-picker input { width:14px; height:14px; accent-color:var(--accent); }
+.modal-backdrop { position:fixed; inset:0; z-index:2800; display:flex; align-items:center; justify-content:center; padding:20px; background:#0005; }
+.sync-review { width:min(680px,100%); max-height:calc(100% - 24px); display:flex; flex-direction:column; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); outline:none; }
+.review-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:20px; border-bottom:1px solid var(--border); }
+.review-heading h2 { font-size:18px; margin:0 0 6px; font-weight:600; }
+.review-heading p { font-size:12px; margin:0; line-height:1.5; color:var(--muted); }
+.review-heading > button { background:transparent; border:0; font-size:20px; padding:0 4px; }
+.review-scroll { min-height:0; overflow:auto; padding:0 20px; overscroll-behavior:contain; }
+.review-empty { font-size:13px; color:var(--muted); padding:24px 0; }
+.review-issue { padding:18px 0; border-bottom:1px solid var(--border); }
+.review-issue:last-child { border-bottom:0; }
+.review-issue-heading { display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; }
+.review-issue-heading input { margin-top:3px; accent-color:var(--accent); }
+.review-issue-heading div { flex:1; min-width:0; }
+.review-issue-heading b { font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.review-issue-heading small { display:block; margin-top:4px; font-size:11px; color:var(--muted); }
+.review-field { border-radius:8px; background:var(--input); border:1px solid var(--border); padding:10px 12px; margin:8px 0; }
+.review-field-heading { display:flex; align-items:center; justify-content:space-between; font-size:11px; }
+.review-field button,.review-issue-heading button { padding:4px 8px; font-size:11px; }
+.review-before,.review-after { display:grid; grid-template-columns:48px minmax(0,1fr); gap:8px; font-size:12px; line-height:1.5; margin-top:8px; }
+.review-before { color:var(--muted); }
+.review-before span,.review-after span { font-size:10px; color:var(--muted); padding-top:2px; }
+.review-field p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.review-warning { padding:10px; background:var(--warning-bg); color:var(--warning-text); border-radius:6px; font-size:12px; line-height:1.5; }
+.review-actions { padding:14px 20px; display:flex; align-items:center; gap:8px; border-top:1px solid var(--border); }
+.review-actions span { margin-right:auto; font-size:11px; color:var(--muted); }
+@media(max-width:500px){.modal-backdrop{padding:10px}.review-heading{padding:16px}.review-scroll{padding:0 14px}.review-actions{padding:12px;flex-wrap:wrap}.review-actions span{width:100%}}

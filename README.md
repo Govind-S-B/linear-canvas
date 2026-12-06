@@ -2,7 +2,7 @@
 
 A spatial issue board with light and dark themes built on tldraw. Arrange Linear-style cards freely, focus a cluster, and navigate with zoom, search and a minimap. Runs locally in your browser or as a Codex desktop MCP App with a sidebar entry.
 
-**Early preview (0.2.0).** Manual Pull/Push, single user, no background synchronization. Live Linear synchronization still needs end-to-end validation with a connected workspace.
+**Early preview (0.2.0).** Manual Pull/Push, single user, no background synchronization. Live Pull/Push has been verified with an isolated test ticket in a connected workspace.
 
 ## Run
 
@@ -35,7 +35,11 @@ This is a local plugin installation, not a hosted service or a public plugin-sto
 1. Open **Settings → Add workspace**, enter a personal API key on the local setup page, and verify it. Each verified workspace key stays in mode-600 `data/connections.json`, excluded from Git and app responses. Adding a workspace keeps previous connections. Alternatively run `python3 scripts/connect.py` with the server running.
 2. Return to **Settings → Refresh connections**, select the teams to import, and save a default workspace/team for new issues. **Pull** loads selected teams into the same canvas; existing cards and positions are preserved even when a team is unchecked.
 3. Drag cards to arrange them. Space + drag pans; zoom controls and the minimap navigate. Search focuses a card and restores it if hidden.
-4. Select a card, edit its fields, then **Save to canvas**. **Push** explicitly sends changed fields and creates drafts in their chosen destination. Every issue retains its workspace ID; Push uses that workspace’s credential and never falls back to another connection. Saving on the canvas alone does not update Linear.
+4. Single-click to select a card; double-click to open details. Edit status, priority, description or labels, then **Save to canvas**. **Push** opens a scrollable before/after review: uncheck issues to skip them, revert individual fields, or discard drafts. Confirming sends only checked issues and creates drafts in their chosen destination. Every issue retains its workspace ID; Push uses that workspace’s credential and never falls back to another connection. Saving on the canvas alone does not update Linear.
+
+**Pull** also previews incoming changes before applying checked issues. Skipped issues remain untouched. Local edits are preserved and conflicting fields require resolution. Status color is confined to the status indicator; label chips stay neutral. Assignee is not shown.
+
+Native Undo/Redo of saved issue edits updates both the card and the pending Push diff. Undo after a successful Push creates a local inverse edit; it never writes remotely until another reviewed Push. History lasts for the current canvas session. Draft creation/discard is not part of this issue-edit history.
 
 Unsaved issue forms survive closing details, selecting another card and the in-app Refresh button. They do not survive closing/reloading the browser page. Pull/Push are disabled until those forms are saved. A new issue opens its details immediately.
 

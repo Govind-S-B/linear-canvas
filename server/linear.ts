@@ -1,6 +1,6 @@
 import type { Issue } from "../src/types.js";
 const selection =
-  "id identifier title description priority team { id } state { id name } labels { nodes { name } } assignee { name }";
+  "id identifier title description priority team { id } state { id name } labels { nodes { id name } }";
 export class Linear {
   constructor(
     private key = process.env.LINEAR_API_KEY || "",
@@ -44,6 +44,7 @@ export class Linear {
       teamId: n.team.id,
       status: n.state.name,
       labels: n.labels.nodes.map((x: any) => x.name),
+      labelIds: n.labels.nodes.map((x: any) => x.id).filter(Boolean),
       assignee: n.assignee?.name || "",
       baseline: null,
       conflicts: [],
@@ -73,7 +74,7 @@ export class Linear {
     const result: any[] = [];
     do {
       const d = await this.query(
-        "query($after:String){teams(first:100,after:$after){nodes{id name key states{nodes{id name}}} pageInfo{hasNextPage endCursor}}}",
+        "query($after:String){teams(first:100,after:$after){nodes{id name key states{nodes{id name color type}}} pageInfo{hasNextPage endCursor}}}",
         { after },
       );
       result.push(
@@ -81,7 +82,18 @@ export class Linear {
       );
       after = d.teams.pageInfo.hasNextPage ? d.teams.pageInfo.endCursor : null;
     } while (after);
-    return result;
+    const labels=await this.labels();
+    return result.map(t=>({...t,labels:labels.filter((l:any)=>!l.team || l.team.id===t.id).map(({team,...label}:any)=>label)}));
+  }
+  async labels() {
+    let after:null|string=null;
+    const labels:any[]=[];
+    do {
+      const d=await this.query('query($after:String){issueLabels(first:100,after:$after){nodes{id name color team{id}} pageInfo{hasNextPage endCursor}}}',{after});
+      labels.push(...d.issueLabels.nodes);
+      after=d.issueLabels.pageInfo.hasNextPage?d.issueLabels.pageInfo.endCursor:null;
+    } while(after);
+    return labels;
   }
   async get(id: string) {
     const d = await this.query(
@@ -99,6 +111,7 @@ export class Linear {
           title: i.title,
           description: i.description,
           priority: i.priority,
+          labelIds:i.labelIds ?? [],
           ...(i.stateId ? { stateId: i.stateId } : {}),
         },
       },

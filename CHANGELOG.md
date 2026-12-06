@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Remove the custom minimap and dock wrapper; use tldraw’s built-in minimap and default toolbar.
+- Reviewed Pull/Push with selected issues, field diffs, local field reverts and stale-review protection.
+- Editable labels, status-only color, and no assignee UI.
+- Single-click selection and double-click issue details.
+- Native Undo/Redo of saved issue edits stays synchronized with pending Push changes.
+- MIT tldraw v1 canvas with a dock-aware custom minimap and light/dark controls.
 
 ## 0.2.0 — 2026-12-04 (preview)
 
@@ -15,4 +19,4 @@
 - Embedded font CSP and sizing repairs.
 - Public source, automated CI and reproducible installation instructions.
 
-Live Linear end-to-end sync remains unverified; this is an early preview.
+This remains an early preview; see docs/TESTING.md for current verification.

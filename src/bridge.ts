@@ -1,13 +1,13 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 import { hostSizing } from "./hostSizing";
-import type { Board } from "./types";
+import type { Board, Review } from "./types";
 let bridge: App | undefined;
 let ready: Promise<void> | undefined;
 export async function action(
   action: string,
   input: object = {},
 ): Promise<
-  Board & { results?: { id: string; ok: boolean; message?: string }[] }
+  Board & { review?:Review; results?: { id: string; ok: boolean; message?: string }[] }
 > {
   if (window.parent !== window) {
     if (!bridge) {

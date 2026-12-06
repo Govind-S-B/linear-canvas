@@ -11,7 +11,7 @@ test("connections are verified, additive, privately stored and safely refreshed"
   if(key==="invalid")return new Response("",{status:401});
   const id=key.startsWith("a-")?"workspace-a":"workspace-b";
   const query=JSON.parse(init!.body as string).query;
-  return new Response(JSON.stringify({data:query.includes("organization{")?{organization:{id,name:id,urlKey:id}}:{teams:{nodes:[{id:`team-${id}`,name:"Team",states:{nodes:[]}}],pageInfo:{hasNextPage:false}}}}));
+  return new Response(JSON.stringify({data:query.includes("issueLabels(")?{issueLabels:{nodes:[],pageInfo:{hasNextPage:false}}}:query.includes("organization{")?{organization:{id,name:id,urlKey:id}}:{teams:{nodes:[{id:`team-${id}`,name:"Team",states:{nodes:[]}}],pageInfo:{hasNextPage:false}}}}));
  };
  try{
   const c=await new Connections(path).init("a-secret");
