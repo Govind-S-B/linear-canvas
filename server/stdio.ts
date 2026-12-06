@@ -2,7 +2,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createMcp } from "./mcp.js";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-const expectedVersion = "0.2.0";
+const expectedVersion = "0.3.0";
 const base = `http://127.0.0.1:${process.env.PORT || 8787}`;
 async function healthy() {
   try {

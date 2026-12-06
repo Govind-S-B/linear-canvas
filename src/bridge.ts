@@ -11,7 +11,7 @@ export async function action(
 > {
   if (window.parent !== window) {
     if (!bridge) {
-      bridge = new App({ name: "Linear Canvas", version: "0.2.0" }, {}, { autoResize: false });
+      bridge = new App({ name: "Linear Canvas", version: "0.3.0" }, {}, { autoResize: false });
       const size = hostSizing(
         (mode) => { document.documentElement.dataset.displayMode = mode; },
         () => { void bridge!.sendSizeChanged({ height: 680 }).catch(() => {}); },

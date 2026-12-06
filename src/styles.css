@@ -182,3 +182,6 @@ main:has(.overview-panel) .canvas-hint { visibility:hidden; }
 .review-actions { padding:14px 20px; display:flex; align-items:center; gap:8px; border-top:1px solid var(--border); }
 .review-actions span { margin-right:auto; font-size:11px; color:var(--muted); }
 @media(max-width:500px){.modal-backdrop{padding:10px}.review-heading{padding:16px}.review-scroll{padding:0 14px}.review-actions{padding:12px;flex-wrap:wrap}.review-actions span{width:100%}}
+
+.issue-card.pending-delete { opacity: .56; border-style: dashed; }
+.issue-card.pending-delete .card-title { text-decoration: line-through; }

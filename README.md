@@ -2,7 +2,7 @@
 
 A spatial issue board with light and dark themes built on tldraw. Arrange Linear-style cards freely, focus a cluster, and navigate with zoom, search and a minimap. Runs locally in your browser or as a Codex desktop MCP App with a sidebar entry.
 
-**Early preview (0.2.0).** Manual Pull/Push, single user, no background synchronization. Live Pull/Push has been verified with an isolated test ticket in a connected workspace.
+**Early preview (0.3.0).** Manual Pull/Push, single user, no background synchronization. Live Pull/Push has been verified with an isolated test ticket in a connected workspace.
 
 ## Run
 
@@ -39,11 +39,11 @@ This is a local plugin installation, not a hosted service or a public plugin-sto
 
 **Pull** also previews incoming changes before applying checked issues. Skipped issues remain untouched. Local edits are preserved and conflicting fields require resolution. Status color is confined to the status indicator; label chips stay neutral. Assignee is not shown.
 
-Native Undo/Redo of saved issue edits updates both the card and the pending Push diff. Undo after a successful Push creates a local inverse edit; it never writes remotely until another reviewed Push. History lasts for the current canvas session. Draft creation/discard is not part of this issue-edit history.
+Native Undo/Redo of saved issue edits updates both the card and the pending Push diff. Undo after a successful Push creates a local inverse edit; it never writes remotely until another reviewed Push. History lasts for the current canvas session. Native Delete of drafts is undoable with the same local identity. Draft creation and review-panel discard are not native history commands.
 
 Unsaved issue forms survive closing details, selecting another card and the in-app Refresh button. They do not survive closing/reloading the browser page. Pull/Push are disabled until those forms are saved. A new issue opens its details immediately.
 
-Delete hides the selected card locally; it never deletes a Linear issue. Search or native Undo can restore it. Layout saves after a short debounce. Navigation uses the MIT tldraw v1 toolbar and a collapsible custom minimap. The map opens inward from the native dock on all four sides. Appearance and dock preferences follow the native menu and Settings, and persist in browser storage when available.
+Delete queues a linked card for recoverable Linear trash. It stays visible with a pending-deletion label until a reviewed Push; Restore or native Undo cancels it. Draft Delete is local only and native Undo restores it. Completed remote deletions cannot be restored by native Undo. The eraser protects issue cards and groups containing them, while ordinary drawings retain native erase/delete behavior. Layout saves after a short debounce. Navigation uses the MIT tldraw v1 toolbar and a collapsible custom minimap. The map opens inward from the native dock on all four sides. Appearance and dock preferences follow the native menu and Settings, and persist in browser storage when available.
 
 **Settings** manages import teams and the default destination. Add or replace API keys on the private local setup page. **Disconnect** removes a credential from `data/connections.json` while retaining cards, pending edits, and workspace labels; it does not revoke the key in Linear. Reconnect and choose import teams to resume synchronization. Routine success messages do not occupy canvas space; failures remain visible as dismissible alerts.
 
@@ -74,7 +74,7 @@ Use semantic versions and document changes in `CHANGELOG.md`. Keep package, lock
 
 ## Limits and license
 
-Pull preserves dirty local fields. If Linear changed the same field, resolve the conflict before Push. Push rechecks the remote issue first, but Linear writes have no atomic conditional-update guard here: another client can still race between that read and write. Failed operations remain visible and local edits are retained. Large workspaces can take time to pull. Archived or inaccessible issues already on the canvas are retained.
+Pull preserves dirty local fields. If Linear changed the same field, resolve the conflict before Push. Push rechecks the remote issue first, but Linear writes have no atomic conditional-update guard here: another client can still race between that read and write. Failed operations remain visible and local edits are retained. Large workspaces can take time to pull. Pull reviews confirmed upstream archives and trash. Clean cards leave active circulation only when their rows are applied; dirty cards require an explicit discard or recovery into a new unsynced draft. Done remains visible. Inaccessible or missing records are marked Unavailable and retained, because Linear may withhold trashed records and provides no public trash-list query. Pull cannot reliably detect upstream trash in that case. A later explicit active record can be reviewed to reactivate an archived/trashed card. Deletion is blocked when paginated child checks find unarchived children, to prevent Linear’s cascading delete. Deletion permission failures remain pending; check access in Settings and retry. No outgoing Archive action exists.
 
 Automated tests use controlled Linear fixtures; they are not evidence of a real workspace write. See [testing notes](docs/TESTING.md).
 

@@ -37,7 +37,8 @@ export default function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, IssueDraft>>({});
-  const unsaved = Object.keys(drafts).length > 0;
+  const unsavedIds = Object.keys(drafts).filter(id=>board?.issues.some(i=>i.id===id&&!i.inactive));
+  const unsaved = unsavedIds.length > 0;
   function setDraft(id: string, draft?: IssueDraft) {
     setDrafts((previous) => {
       const next = { ...previous };
@@ -105,7 +106,7 @@ export default function App() {
           if(previous&&updated){applying.current=true;try{editor.recordIssueEdit(previous,updated);}finally{applying.current=false;}}
         }
         if (name === "layout") layoutVersion.current = next.layoutRevision ?? 0;
-        if (["sample", "pull", "draft"].includes(name))
+        if (["sample", "pull", "draft", "remove", "restore", "push"].includes(name))
           persistGenerated.current = true;
         if (name === "draft")
           focusAfter.current = next.issues.find(
@@ -151,11 +152,16 @@ export default function App() {
     let changed = false;
     let newCardIndex = 0;
     try {
-      const validIds = new Set(board.issues.map((issue) => createShapeId(issue.id)));
-      editor.deleteShapes(editor.getCurrentPageShapes().filter((shape) =>
-        shape.type === "linear-issue" && !validIds.has(shape.id)).map((shape) => shape.id));
+      const validIds = new Set(board.issues.filter(i=>!i.inactive).map((issue) => createShapeId(issue.id)));
+      const removed=editor.getCurrentPageShapes().filter(shape=>shape.type === "linear-issue" && !validIds.has(shape.id)).map(shape=>shape.id);
+      if(removed.length)changed=true;
+      editor.deleteShapes(removed);
       for (const [n, i] of board.issues.entries()) {
+        if(i.inactive)continue;
         const id = createShapeId(i.id);
+        const missing=!editor.getShape(id);
+        editor.restoreIssueShape(id);
+        if(missing&&editor.getShape(id))changed=true;
         const existing = editor.getShape<LinearIssueShape>(id);
         const props = {
           identifier: i.identifier,
@@ -168,6 +174,8 @@ export default function App() {
           dirty: dirty(i),
           conflict: !!i.conflicts.length,
           sample: !!i.sample,
+          pendingDelete:!!i.pendingDelete,
+          unavailable:!!i.unavailable,
         };
         if (existing) {
           if (
@@ -339,7 +347,13 @@ export default function App() {
     return()=>editor.container.removeEventListener('open-issue',open);
   },[editor]);
   if(editor){
-    editor.onHistory=async(edit,direction)=>{if(edit)await run('edit',historyInput(edit,direction),false);};
+    editor.onDelete=async ids=>{for(const id of ids)await run('remove',{id},false);};
+    editor.onLifecycleHistory=async(ids,direction)=>{for(const id of ids){
+      const issue=current.current?.issues.find(i=>i.id===id);
+      if(issue?.inactive && issue.inactive!=='local')continue;
+      await run(direction==='undo'?'restore':'remove',{id},false);
+    }};
+    editor.onHistory=async(edit,direction)=>{if(edit&&!current.current?.issues.find(i=>i.id===edit.id)?.inactive)await run('edit',historyInput(edit,direction),false);};
     editor.onReconcile=()=>{if(current.current)accept({...current.current,issues:[...current.current.issues]});};
   }
   async function prepareReview(direction:'pull'|'push'){
@@ -350,7 +364,7 @@ export default function App() {
   }
   async function revertReview(issue:Issue,key?:Field){
     if(key && issue.baseline)await run('edit',{id:issue.id,[key]:issue.baseline[key]??[],expected:{[key]:issue[key]??[]}});
-    else await run('remove',{id:issue.id});
+    else await run(issue.pendingDelete?'restore':'remove',{id:issue.id});
     await prepareReview('push');
   }
   if (!board)
@@ -368,7 +382,7 @@ export default function App() {
           />
           {query && (
             <div className="search-results">
-              {board.issues
+              {board.issues.filter(i=>!i.inactive)
                 .filter((i) =>
                   (i.title + i.identifier)
                     .toLowerCase()
@@ -460,7 +474,7 @@ export default function App() {
       {unsaved && (
         <div className="save-first" role="status">
           Save your issue edits before Pull or Push.{" "}
-          {Object.keys(drafts).map((id) => (
+          {unsavedIds.map((id) => (
             <button key={id} onClick={() => {focus(id);setOpenIssue(id);}}>
               {board.issues.find((i) => i.id === id)?.identifier || "Draft"} ·
               unsaved
@@ -512,7 +526,7 @@ export default function App() {
           Drag to arrange · Space + drag to pan · Scroll to zoom
         </div>
       </main>
-      {review && reviewBoard && <SyncReview board={reviewBoard} review={review} busy={busy} close={()=>setReview(undefined)} revert={(issue,key)=>void revertReview(issue,key).catch(()=>{})} confirm={ids=>void run(review.direction,{reviewToken:review.token,issueIds:ids}).then(()=>setReview(undefined)).catch(()=>{setReview(undefined);})}/>}
+      {review && reviewBoard && <SyncReview board={reviewBoard} review={review} busy={busy} close={()=>setReview(undefined)} revert={(issue,key)=>void revertReview(issue,key).catch(()=>{})} confirm={(ids,resolutions)=>void run(review.direction,{reviewToken:review.token,issueIds:ids,resolutions}).then(()=>setReview(undefined)).catch(()=>{setReview(undefined);})}/>}
       {error && <div className="error-toast" role="alert"><span>{error}</span><button onClick={()=>setError("")} aria-label="Dismiss error">×</button></div>}
 
     </div>
@@ -587,7 +601,9 @@ function IssueEditor({
       >
         ×
       </button>
-      <div className="inspector-heading"><span className="issue-id">{issue.identifier}{issue.sample ? " · Sample" : ""}</span><span className="edit-status">{draft ? "Unsaved" : dirty(issue) ? "Not pushed" : "Synced"}</span></div>
+      <div className="inspector-heading"><span className="issue-id">{issue.identifier}{issue.sample ? " · Sample" : ""}</span><span className="edit-status">{draft ? "Unsaved" : dirty(issue) ? "Unsynced" : "Synced"}</span></div>
+      {issue.pendingDelete&&<div className="conflict-box"><b>Pending deletion</b><p>Push review will explicitly confirm recoverable Linear trash.</p><button onClick={()=>void run('restore',{id:issue.id})}>Restore</button></div>}
+      {issue.unavailable&&<p className="conflict-box">Unavailable in Linear. Your content is retained. Check access in Settings and retry Pull; absence does not prove deletion.</p>}
       {issue.teamId && <p className="issue-destination">{destinationLabel(board,issue.teamId)}</p>}
       {!issue.baseline && !issue.sample && (
         <label>

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Linear } from "./linear.js";
 import {
   fields,
+  remoteRemoval,
   sameValue,
   type Review,
   values,
@@ -186,6 +187,7 @@ export class Store {
         });
       } else if (action === "edit") {
         const i = this.find(input.id);
+        if(i.inactive)throw new Error("This ticket is inactive. Restore it before editing; archived or trashed tickets must be restored in Linear first.");
         if (input.expected) {
           for (const field of [...fields, "teamId"] as const) {
             if (
@@ -228,6 +230,7 @@ export class Store {
             ?.states.find((s) => s.id === i.stateId)?.name || i.status;
       } else if (action === "resolve") {
         const i = this.find(input.id);
+        if(i.inactive)throw new Error("This ticket is inactive. Restore it before resolving edits.");
         if (!i.remote) throw new Error("No conflict to resolve");
         if (!["local", "remote"].includes(input.choice))
           throw new Error("Choose local or remote values explicitly.");
@@ -240,21 +243,28 @@ export class Store {
           this.board.teams
             .find((t) => t.id === i.teamId)
             ?.states.find((s) => s.id === i.stateId)?.name || i.status;
-      } else if (action === "remove") {
-        this.find(input.id);
-        this.board.issues = this.board.issues.filter((i) => i.id !== input.id);
-        const snapshot = this.board.snapshot as any;
-        if (snapshot) {
-          if (snapshot.document?.store) delete snapshot.document.store[`shape:${input.id}`];
-          for (const page of Object.values(snapshot.document?.legacy?.pages ?? {}) as any[]) {
-            delete page.shapes[`shape:${input.id}`];
-          }
-          if (snapshot.knownIds) snapshot.knownIds = snapshot.knownIds.filter((id: string) => id !== input.id);
-          this.board.layoutRevision = (this.board.layoutRevision ?? 0) + 1;
-        }
+      } else if (action === "remove" || action === "restore") {
+        const i=this.find(input.id);
+        if(i.inactive && i.inactive!=='local')throw new Error('This ticket is no longer active. Undo cannot restore a completed Linear deletion.');
+        if(action==='restore'){i.pendingDelete=false;i.inactive=undefined;}
+        else if(i.baseline&&!i.sample)i.pendingDelete=true;
+        else i.inactive='local';
       } else if (action === "pull" && plan) {
         const map=new Map(this.board.issues.map(i=>[i.id,i]));
-        for(const row of plan.review.rows)if(input.issueIds.includes(row.id))map.set(row.id,row.after);
+        for(const row of plan.review.rows)if(input.issueIds.includes(row.id)){
+          if(row.error && row.operation!=='unavailable')continue;
+          let after=structuredClone(row.after);
+          if(row.needsResolution){
+            const choice=input.resolutions?.[row.id];
+            if(!['discard','recover'].includes(choice))throw new Error('Choose discard local edits or recover as a new draft before applying this removal.');
+            if(choice==='recover'){
+              const draft={...row.before!,id:randomUUID(),identifier:'DRAFT',baseline:null,remote:undefined,conflicts:[],pendingDelete:false,inactive:undefined,removalConflict:undefined,unavailable:false,archivedAt:undefined,autoArchivedAt:undefined,trashed:false};
+              map.set(draft.id,draft);
+            }
+            after={...row.remote!,baseline:values(row.remote!),inactive:remoteRemoval(row.remote!),removalConflict:undefined,pendingDelete:false};
+          }
+          map.set(row.id,after);
+        }
         this.board.issues=[...map.values()];
         this.board.teams=plan.teams;
       } else if (action === "pull") {
@@ -274,6 +284,7 @@ export class Store {
             const r = { ...raw, workspaceId };
             const l = map.get(r.id);
             if (l?.workspaceId && l.workspaceId !== workspaceId) throw new Error("Issue identity conflicts across workspaces; nothing was imported.");
+            if(l?.inactive || remoteRemoval(r))continue;
             map.set(r.id, l ? merge(l, r) : { ...r, baseline: values(r) });
           }
           this.board.teams = [...this.board.teams.filter(t => t.workspaceId !== workspaceId), ...teams.map(t => ({ ...t, workspaceId }))];
@@ -285,7 +296,8 @@ export class Store {
           let i = this.board.issues[index];
           if (i.sample || !dirty(i) || (plan && !input.issueIds.includes(i.id))) continue;
           try {
-            if (i.conflicts.length)
+            if(i.pendingDelete && !plan)throw new Error("Deletion requires a selected row and a valid Push review.");
+            if (i.conflicts.length && !i.pendingDelete)
               throw new Error("Resolve conflicts before pushing.");
             if (!i.baseline && !i.teamId)
               throw new Error(
@@ -298,8 +310,21 @@ export class Store {
             if(plan){
               const reviewed=plan.review.rows.find(row=>row.id===i.id)!;
               if(reviewed.error)throw new Error(reviewed.error);
-              if((!r !== !reviewed.remote) || (r && reviewed.remote && fields.some(f=>!sameValue(r![f],reviewed.remote![f]))))throw new Error('Linear changed since this review. Review again before pushing.');
+              if((!r !== !reviewed.remote) || (r && reviewed.remote && ([...fields,'archivedAt','autoArchivedAt','trashed'] as const).some(f=>!sameValue(r![f],reviewed.remote![f]))))throw new Error('Linear changed since this review. Review again before pushing.');
             }
+            if(i.pendingDelete){
+              if(!r)throw new Error('Deletion blocked: issue unavailable; check permission in Settings and retry.');
+              if(!r.trashed){
+                if(remoteRemoval(r))throw new Error('Issue was archived. Pull and review its lifecycle before deleting.');
+                await client.assertNoChildren(i.id);
+                await client.trash(i.id);
+              }
+              this.board.issues[index]={...i,pendingDelete:false,inactive:'trashed',trashed:true};
+              (results as any[]).push({id:i.id,ok:true});
+              await this.save();
+              continue;
+            }
+            if(r && remoteRemoval(r))throw new Error('Issue is archived or trashed. Pull and resolve local edits before pushing.');
             if (i.baseline) {
               if (!r) throw new Error("Issue unavailable; pull or reconnect.");
               i = merge(i, r);
@@ -340,7 +365,7 @@ export class Store {
             (results as any[]).push({
               id: i.id,
               ok: false,
-              message: e instanceof Error ? e.message : "Push failed",
+              message: (i.pendingDelete ? "Deletion failed; check permission in Settings and retry. " : "") + (e instanceof Error ? e.message : "Push failed"),
             });
           }
         }
@@ -366,22 +391,49 @@ export class Store {
         if(ids&&!ids.length)continue;
         const remote=await client.all(ids), nextTeams=await client.teams();
         teams=[...teams.filter(t=>t.workspaceId!==workspaceId),...nextTeams.map(t=>({...t,workspaceId}))];
+        const seen=new Set(remote.map(i=>i.id));
+        for(const local of this.board.issues.filter(i=>i.baseline&&!i.inactive&&i.workspaceId===workspaceId&&!seen.has(i.id))){
+          try{
+            const found=await client.get(local.id);
+            if(found)remote.push(found);
+            else review.rows.push({id:local.id,before:local,after:{...local,unavailable:true},remote:null,conflicts:[],operation:'unavailable'});
+          }catch{
+            review.rows.push({id:local.id,before:local,after:{...local,unavailable:true},remote:null,conflicts:[],operation:'unavailable'});
+          }
+        }
         for(const raw of remote){
-          if(ids&&!ids.includes(raw.teamId))continue;
+          if(ids&&!ids.includes(raw.teamId)&&!this.board.issues.some(i=>i.id===raw.id))continue;
           const r={...raw,workspaceId}, local=this.board.issues.find(i=>i.id===r.id);
           if(local?.workspaceId && local.workspaceId!==workspaceId)throw new Error('Issue identity conflicts across workspaces.');
-          const after=local?merge(local,r):{...r,baseline:values(r)};
-          if(!local || fields.some(f=>!sameValue(local[f],after[f])) || JSON.stringify(local.labels)!==JSON.stringify(after.labels) || (!local.baseline!==!after.baseline) || (local.baseline&&after.baseline&&fields.some(f=>!sameValue(local.baseline![f],after.baseline![f]))) || JSON.stringify(local.conflicts)!==JSON.stringify(after.conflicts))review.rows.push({id:r.id,before:local??null,after,remote:r,conflicts:after.conflicts});
+          if(local?.inactive==='local')continue;
+          if(local?.inactive && remoteRemoval(r))continue;
+          const removal=remoteRemoval(r);
+          if(removal){
+            if(!local)continue;
+            const needsResolution=dirty({...local,pendingDelete:false});
+            review.rows.push({id:r.id,before:local,after:{...local,...(needsResolution?{removalConflict:removal}:{inactive:removal,pendingDelete:false}),unavailable:false},remote:r,conflicts:[],operation:removal==='archived'?'archive':'trash',needsResolution});
+            continue;
+          }
+          const after=local?{...merge(local,r),inactive:undefined,unavailable:false}:{...r,baseline:values(r)};
+          if(!local || local.inactive || local.unavailable || fields.some(f=>!sameValue(local[f],after[f])) || JSON.stringify(local.labels)!==JSON.stringify(after.labels) || (!local.baseline!==!after.baseline) || (local.baseline&&after.baseline&&fields.some(f=>!sameValue(local.baseline![f],after.baseline![f]))) || JSON.stringify(local.conflicts)!==JSON.stringify(after.conflicts))review.rows.push({id:r.id,before:local??null,after,remote:r,conflicts:after.conflicts,operation:local?.inactive?"restore":undefined});
         }
       }
     } else {
       for(const issue of this.board.issues.filter(i=>!i.sample&&dirty(i))){
         const before=issue.baseline?{...issue,...issue.baseline}:null;
-        const row:Review['rows'][number]={id:issue.id,before,after:issue,conflicts:[...issue.conflicts]};
+        const row:Review['rows'][number]={id:issue.id,before,after:issue,conflicts:issue.pendingDelete?[]:[...issue.conflicts],operation:issue.pendingDelete?"delete":undefined};
         try{
           row.remote=await this.clientFor(issue).get(issue.id);
           if(issue.baseline&&!row.remote)throw new Error('Issue is unavailable in Linear.');
-          if(row.remote)row.conflicts=merge(issue,row.remote).conflicts;
+          if(row.remote && issue.pendingDelete){
+            if(!row.remote.trashed){
+              if(remoteRemoval(row.remote))throw new Error('Issue is archived. Pull before deleting.');
+              await this.clientFor(issue).assertNoChildren(issue.id);
+            }
+          }else if(row.remote){
+            if(remoteRemoval(row.remote))throw new Error('Issue is archived or trashed. Pull to resolve local edits.');
+            row.conflicts=merge(issue,row.remote).conflicts;
+          }
           if(!issue.baseline&&!issue.teamId)throw new Error('Choose a team before pushing this draft.');
         }catch(e){row.error=e instanceof Error?e.message:'Could not check Linear.';}
         review.rows.push(row);

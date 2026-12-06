@@ -40,7 +40,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "8mb" }));
 app.get("/health", (_req, res) =>
-  res.json({ service: "linear-canvas", version: "0.2.0" }),
+  res.json({ service: "linear-canvas", version: "0.3.0" }),
 );
 app.get("/connect", (_req, res) => res.type("html").send(connectionPage));
 app.post("/api/connect", async (req, res) => {

@@ -4,6 +4,7 @@ import { IssueCard } from "./LinearIssueShape";
 import type { LinearIssueShape } from "./LinearIssueShape";
 import { issueEdit, type IssueEdit } from "./issueHistory";
 import type { Issue } from "./types";
+import { preservePendingIssues, projectionRemoval } from "./nativeLifecycle";
 import { Overview } from "./Overview";
 import { readPreferences, preferencesKey } from "./canvasPreferences";
 
@@ -24,11 +25,45 @@ export class Editor {
   store: {listen:(fn:()=>void, options:any)=>()=>void; editor:Editor};
   onHistory?: (edit:IssueEdit|undefined,direction:'undo'|'redo')=>Promise<void>;
   onReconcile?:()=>void;
+  onDelete?: (ids:string[])=>Promise<void>;
+  onLifecycleHistory?: (ids:string[],direction:"undo"|"redo")=>Promise<void>;
+  private internalDelete:(ids:string[])=>TldrawApp;
+  issueShapes=new Map<string,any>();
   historyBusy=false;
   user = {updateUserPreferences: (_:any)=>{}};
   constructor(public app:TldrawApp, public container:HTMLElement) {
     // Native toolbar buttons capture undo/redo before onMount. Observe the
     // lifecycle callbacks so toolbar, menu and keyboard all use this bridge.
+    this.internalDelete=app.delete.bind(app);
+    const descendants=(ids:string[]):any[]=>ids.flatMap(id=>{const s:any=app.getShape(id);return s?[s,...descendants(s.children??[])]:[];});
+    app.delete=(ids=app.selectedIds)=>{
+      if(this.historyBusy)return app;
+      const native=app as any;
+      const setState=native.setState;
+      let lifecycleIds:string[]=[];
+      // Inspect the actual native command, including its locked-shape rules,
+      // before applying it. Pending deletion never removes ticket geometry.
+      native.setState=((command:any,...args:any[])=>{
+        lifecycleIds=preservePendingIssues(command,app.page);
+        if(lifecycleIds.length)command.linearLifecycle=lifecycleIds;
+        return (setState as any).call(app,command,...args);
+      });
+      try{this.internalDelete(ids);}finally{native.setState=setState;}
+      if(lifecycleIds.length){
+        this.historyBusy=true;
+        void Promise.resolve(this.onDelete?.(lifecycleIds)).finally(()=>{this.historyBusy=false;this.onReconcile?.();}).catch(()=>{});
+      }
+      return app;
+    };
+    // The eraser bypasses app.delete. Protect issue cards and groups containing
+    // them while retaining native erasing for ordinary drawings.
+    const start=app.startSession.bind(app);
+    app.startSession=((...args:any[])=>{
+      (start as any)(...args);
+      const session=app.session as any;
+      if(session?.erasableShapes)session.erasableShapes=new Set([...session.erasableShapes].filter((s:any)=>!descendants([s.id]).some(child=>child.issue)));
+      return app;
+    }) as typeof app.startSession;
     const undo=app.undo.bind(app),redo=app.redo.bind(app);
     const onUndo=app.onUndo.bind(app),onRedo=app.onRedo.bind(app);
     let previousHistory=app.history,undone:any;
@@ -40,7 +75,7 @@ export class Editor {
     const travel=(command:any,direction:'undo'|'redo')=>{
       if(this.historyBusy)return;
       this.historyBusy=true;app.pause();
-      void Promise.resolve(this.onHistory?.(command?.linearEdit,direction)).catch(()=>{
+      void Promise.resolve(command?.linearLifecycle ? this.onLifecycleHistory?.(command.linearLifecycle,direction) : this.onHistory?.(command?.linearEdit,direction)).catch(()=>{
         app.resume();if(direction==='undo')redo();else undo();
       }).finally(()=>{app.resume();this.historyBusy=false;this.onReconcile?.();});
     };
@@ -68,16 +103,23 @@ export class Editor {
     this.app.updateShapes({id,issueHistoryNonce:crypto.randomUUID()} as any);
     (this.app.history.at(-1) as any).linearEdit=change;
   }
-  deleteShapes(ids:string[]){if(ids.length)this.app.delete(ids);}
+  restoreIssueShape(id:string){const saved=this.issueShapes.get(id);if(saved&&!this.app.getShape(id))this.app.patchCreate([saved]);}
+  deleteShapes(ids:string[]){
+    if(!ids.length)return;
+    for(const id of ids){const shape=this.app.getShape(id);if(shape)this.issueShapes.set(id,structuredClone({...shape,parentId:this.app.currentPageId}));}
+    // Selection, groups, bindings and surviving arrow handles change together.
+    this.app.patchState(projectionRemoval(this.app.page,ids,this.app.selectedIds) as any);
+  }
   select(id:string){this.app.select(id);}
   selectNone(){this.app.selectNone();}
   getOnlySelectedShapeId(){return this.app.selectedIds.length===1?this.app.selectedIds[0]:undefined;}
   zoomToFit(_:any = {}){this.app.zoomToFit();}
   zoomToBounds(_:any, _options:any){this.app.zoomToSelection();}
 }
-export function getSnapshot(store:Editor["store"]){return {document:{legacy:structuredClone(store.editor.app.state.document)}};}
+export function getSnapshot(store:Editor["store"]){return {document:{legacy:structuredClone(store.editor.app.state.document),lifecycleShapes:Object.fromEntries(store.editor.issueShapes)}};}
 export function loadSnapshot(store:Editor["store"], snapshot:any){
   const app=store.editor.app;
+  store.editor.issueShapes=new Map(Object.entries(snapshot.document?.lifecycleShapes??{}));
   if(snapshot.document?.legacy){app.loadDocument(structuredClone(snapshot.document.legacy));app.selectNone();return;}
   // The live v5 board is backed up before conversion. Refuse unknown drawing
   // types instead of silently discarding them during the one-time migration.

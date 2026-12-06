@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-05 (preview)
+
+- Linked Delete now queues recoverable trash for a selected, revision-bound Push review; Restore and native Undo cancel pending deletion.
+- Incoming archive/trash reviews protect dirty edits with explicit discard or recovery as a new draft; missing records remain Unavailable.
+- Parent deletion checks every page of children and blocks cascading deletion; partial failures remain pending.
+- Inactive tombstones and saved positions survive reload; completed remote deletion is never reversed by native Undo.
 
 - Reviewed Pull/Push with selected issues, field diffs, local field reverts and stale-review protection.
 - Editable labels, status-only color, and no assignee UI.

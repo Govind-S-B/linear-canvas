@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { inputSchema } from "./schema.js";
 export function createMcp(run: (action: string, input: any) => Promise<any>) {
-  const server = new McpServer({ name: "linear-canvas", version: "0.2.0" });
+  const server = new McpServer({ name: "linear-canvas", version: "0.3.0" });
   const uri = "ui://linear-canvas/app.html";
   registerAppResource(server, "Linear canvas", uri, {}, async () => ({
     contents: [
@@ -57,11 +57,11 @@ export function createMcp(run: (action: string, input: any) => Promise<any>) {
     "canvas_action",
     {
       description:
-        "Operate the shared canvas. Pull reads Linear. Push explicitly creates/updates edited issues; never deletes Linear issues. Use current board revision. Layout is canvas-only.",
+        "Operate the shared canvas. Pull reads Linear. Push creates/updates edited issues and moves selected reviewed pending deletions to recoverable Linear trash. Remove queues linked deletion; restore cancels it. Archive is incoming only. Remote deletion requires a valid review token. Use current board revision. Layout is canvas-only.",
       inputSchema: inputSchema.shape,
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         openWorldHint: true,
       },
       _meta: { ui: { resourceUri: uri, visibility: ["app"] } },

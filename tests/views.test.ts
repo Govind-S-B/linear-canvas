@@ -104,7 +104,7 @@ test("draft maps preserve two independent issue forms through selection and refr
     assert.equal(changed.patch.stateId, "");
     assert.equal(changed.expected.title, a.title);
   }));
-test("blank creation is rejected without adding cards; removal clears persisted card geometry", () =>
+test("blank creation is rejected without adding cards; removal retains an inactive draft and its saved geometry for Undo", () =>
   withStore(async (s) => {
     for (const title of [undefined, "", "   "]) {
       await assert.rejects(s.run("draft", { revision: 1, title }), /title/);
@@ -119,12 +119,14 @@ test("blank creation is rejected without adding cards; removal clears persisted 
       knownIds: [created.id],
     } });
     await s.run("remove", { revision: 2, id: created.id });
-    assert.equal(s.view().issues.length, 6);
-    assert.deepEqual((s.view().snapshot as any).document.store, { "shape:drawing": { type: "draw" } });
-    assert.deepEqual((s.view().snapshot as any).knownIds, []);
-    await assert.rejects(s.run("layout", { layoutRevision: 1, snapshot: {} }), /layout changed/);
+    assert.equal(s.view().issues.filter(i=>!i.inactive).length, 6);
+    assert.equal(s.view().issues.at(-1)!.inactive,"local");
+    assert.ok((s.view().snapshot as any).document.store[`shape:${created.id}`]);
+    await s.run("restore",{revision:3,id:created.id});
+    assert.equal(s.view().issues.at(-1)!.id,created.id);
+    assert.equal(s.view().issues.at(-1)!.inactive,undefined);
   }));
-test("removing an issue also removes its legacy canvas rectangle", () =>
+test("removing a local issue retains legacy geometry for native Undo", () =>
   withStore(async (s) => {
     const id = s.view().issues[0].id;
     await s.run("layout", { layoutRevision: 0, snapshot: {
@@ -132,5 +134,6 @@ test("removing an issue also removes its legacy canvas rectangle", () =>
       knownIds: [id],
     } });
     await s.run("remove", { revision: 1, id });
-    assert.deepEqual((s.view().snapshot as any).document.legacy.pages.page.shapes, { drawing: { type: "draw" } });
+    assert.equal(s.view().issues[0].inactive,"local");
+    assert.ok((s.view().snapshot as any).document.legacy.pages.page.shapes[`shape:${id}`]);
   }));

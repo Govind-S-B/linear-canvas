@@ -23,3 +23,19 @@ Overview is rendered by the tldraw Toolbar component in compact views, as a memb
 - Live Linear test ticket `[TEST] Canvas sync review QA`: created and selectively pushed; status and labels confirmed through the API. Revert removed a field from the review while preserving an unchecked unrelated issue. A remote Done change appeared in Pull, skipping retained In Progress, and applying updated the card to Done.
 - The pre-existing GOV-16 priority edit remained local and unpushed throughout. No real issues were written. The Done test card is hidden locally, but remains in Linear: the connected key rejected archive with `Invalid scope: write required`.
 - Embedded ChatGPT sidebar/inline surfaces were not retested in this pass. Native history is session-local; creation/discard is not covered by the issue-edit undo bridge.
+
+
+## Reviewed lifecycle sync (2026-12-05)
+
+Automated fixture coverage verifies reviewed/selected deletion, stale remote snapshots, parent checks at execution, permission and partial failures, explicit trashed-state retry after uncertain success, inactive persistence, skipped removals, archive conflict recovery, reviewed reactivation, and null lookup retention. Adapter fixtures verify direct lookup, exact missing-entity normalization, child pagination, and `permanentlyDelete:false`. Draft removal retains identity and saved geometry for Undo. Existing sync/edit/workspace tests remain applicable.
+
+Live schema inspection was read-only. No real issue deletions were used for QA. Linear may withhold a trashed issue entirely: a null lookup or missing-entity response is Unavailable, never proof of deletion. Recoverable trash is confirmed only by an explicit remote flag or successful local deletion response. The child check and remote re-read cannot provide an atomic conditional mutation; a concurrent change in Linear can still race the final write.
+
+Browser checks use a separate fixture server and data file. Exercise linked Delete/Undo/Redo, Push/Restore, draft Delete/Undo, selected upstream archive, dirty archive recovery, unavailable/permission errors, ordinary drawing deletion, and eraser protection. Native history is session-local; inactive records and geometry persist but the native Undo stack does not survive page reload.
+
+### Codex plugin verification — 0.3.0
+
+- 53 automated tests, TypeScript checking and production build pass. Native regression coverage includes locked selections, retained groups/bindings and dangling arrow handles.
+- Isolated browser QA passed linked Delete/Undo/Redo/Restore, draft deletion and recovery, dirty archive recovery, permission-denied retry, successful deletion without Undo resurrection, grouped drawings, eraser protection, reload and unsaved-form retention. No live Linear mutations were made.
+- An SDK AppBridge iframe harness passed inline (520×680) and expanded modal checks, switching display modes without losing state, and bounded size notifications. The installed 0.3.0 stdio process exposes the new actions and bundled resource.
+- Actual Codex expanded panel renders the board, but its existing connection still uses the old action enum and rejects `preview`. Installing the update does not replace an already-running MCP process. Reload Codex and reopen the panel; final actual-host sync testing remains pending that reload. Harness results do not establish complete Codex host coverage.

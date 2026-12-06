@@ -19,6 +19,13 @@ export type Issue = Values & {
   remote?: Values;
   conflicts: Field[];
   sample?: boolean;
+  archivedAt?: string | null;
+  autoArchivedAt?: string | null;
+  trashed?: boolean;
+  pendingDelete?: boolean;
+  inactive?: "local" | "archived" | "trashed";
+  unavailable?: boolean;
+  removalConflict?: "archived" | "trashed";
 };
 export type Board = {
   revision: number;
@@ -32,7 +39,7 @@ export type Board = {
   connected: boolean;
 };
 export function dirty(i: Issue) {
-  return !i.baseline || fields.some((f) => !sameValue(i[f], i.baseline![f]));
+  return !i.inactive && (!!i.pendingDelete || !i.baseline || fields.some((f) => !sameValue(i[f], i.baseline![f])));
 }
 export function values(i: Values): Values {
   return {
@@ -46,6 +53,8 @@ export function values(i: Values): Values {
 export function merge(local: Issue, remote: Issue): Issue {
   const result = {
     ...remote,
+    pendingDelete: local.pendingDelete,
+    inactive: local.inactive,
     baseline: values(remote),
     conflicts: [] as Field[],
     remote: values(remote),
@@ -123,4 +132,6 @@ export function sameValue(a: unknown,b: unknown) {
   if(Array.isArray(a)||Array.isArray(b))return JSON.stringify([...(a as string[] ?? [])].sort())===JSON.stringify([...(b as string[] ?? [])].sort());
   return a===b;
 }
-export type Review = { token:string; direction:'pull'|'push'; rows:{id:string; before:Issue|null; after:Issue; remote?:Issue|null; conflicts:string[]; error?:string}[]; };
+export type Review = { token:string; direction:'pull'|'push'; rows:{id:string; before:Issue|null; after:Issue; remote?:Issue|null; conflicts:string[]; error?:string; operation?: "delete" | "archive" | "trash" | "unavailable" | "restore"; needsResolution?:boolean}[]; };
+
+export function remoteRemoval(i: Issue) { return i.trashed ? "trashed" as const : i.archivedAt || i.autoArchivedAt ? "archived" as const : undefined; }
