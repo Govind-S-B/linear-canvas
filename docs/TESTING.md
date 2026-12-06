@@ -39,3 +39,7 @@ Browser checks use a separate fixture server and data file. Exercise linked Dele
 - Isolated browser QA passed linked Delete/Undo/Redo/Restore, draft deletion and recovery, dirty archive recovery, permission-denied retry, successful deletion without Undo resurrection, grouped drawings, eraser protection, reload and unsaved-form retention. No live Linear mutations were made.
 - An SDK AppBridge iframe harness passed inline (520×680) and expanded modal checks, switching display modes without losing state, and bounded size notifications. The installed 0.3.0 stdio process exposes the new actions and bundled resource.
 - Actual Codex expanded panel renders the board, but its existing connection still uses the old action enum and rejects `preview`. Installing the update does not replace an already-running MCP process. Reload Codex and reopen the panel; final actual-host sync testing remains pending that reload. Harness results do not establish complete Codex host coverage.
+
+### Actual Codex panel after reload
+
+The refreshed expanded Codex MCP App successfully opened Push review (zero outgoing changes) and Pull review (zero incoming changes), with no old-schema validation error. Both were cancelled without applying sync. Minimap toggle opened and closed, Settings displayed the connected workspace and team, and closing dialogs returned to the working canvas. Actual inline interaction remains unobservable through the browser tool; its coverage remains the SDK iframe harness described above. No issue writes were made during this check.
