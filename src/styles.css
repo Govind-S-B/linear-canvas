@@ -498,3 +498,20 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 .issue-destination { font-size:11px; color:#777b89; }
 
 .search-destination { display:block; margin-top:3px; color:#858894; font-size:10px; }
+
+/* One application toolbar; compact views wrap naturally without a second bar. */
+.unified-toolbar { height:auto; min-height:52px; padding:8px 14px; gap:10px; flex-wrap:wrap; }
+.unified-toolbar .search { flex:1 1 120px; min-width:110px; }
+.unified-toolbar .search input { width:100%; min-width:0; }
+.unified-toolbar .actions { margin-left:0; gap:5px; }
+.unified-toolbar .sub-actions { gap:5px; }
+.unified-toolbar button { padding:7px 9px; font-size:11px; }
+/* Mount the toggle in the real tldraw tool panel, not a separate floating row. */
+.legacy-canvas div:has(> #TD-Tools) { overflow:visible; }
+.overview { position:relative; right:auto; bottom:auto; display:flex; flex:none; z-index:500; }
+.overview-panel { position:absolute; right:0; bottom:calc(100% + 12px); width:min(240px,calc(100vw - 24px)); }
+.overview-dock { padding:0; border:0; box-shadow:none; background:transparent; }
+.overview-dock button { width:36px; height:36px; font-size:19px; }
+.legacy-canvas #TD-PrimaryTools { overflow:visible; }
+
+main:has(.overview-panel) .canvas-hint { visibility:hidden; }

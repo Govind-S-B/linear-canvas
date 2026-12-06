@@ -332,41 +332,7 @@ export default function App() {
     return <div className="loading">{error || "Opening your canvas…"}</div>;
   return (
     <div className="app" onPointerLeave={() => { canvasPointer.current = null; }}>
-      <header>
-        <div className="actions">
-          <button aria-expanded={connectionsOpen} onClick={() => setConnectionsOpen(!connectionsOpen)}>Connections</button>
-          {!board.connected && <button
-            onClick={() =>
-              void connectLinear().catch((e) =>
-                setError(
-                  e instanceof Error
-                    ? e.message
-                    : "Could not open Linear setup.",
-                ),
-              )
-            }
-          >
-            Connect Linear
-          </button>}
-          <button
-            disabled={busy || unsaved}
-            onClick={() => void run("pull").catch(() => {})}
-          >
-            ↓ Pull
-          </button>
-          <button
-            className="primary"
-            disabled={busy || unsaved || !board.connected}
-            onClick={() => void run("push").catch(() => {})}
-          >
-            ↑ Push{" "}
-            {board.issues.filter((i) => !i.sample && dirty(i)).length || ""}
-          </button>
-        </div>
-      </header>
-      {connectionsOpen && <ConnectionsPanel board={board} busy={busy} run={run} refresh={refresh}
-        close={() => setConnectionsOpen(false)} connect={() => void connectLinear().catch(e => setError(e.message))} />}
-      <div className="subbar">
+      <header className="unified-toolbar">
         <div className="search">
           <span>⌕</span>
           <input
@@ -413,7 +379,39 @@ export default function App() {
           </button>
           <button onClick={() => void refresh()}>Refresh</button>
         </div>
-      </div>
+        <div className="actions">
+          <button aria-expanded={connectionsOpen} onClick={() => setConnectionsOpen(!connectionsOpen)}>Connections</button>
+          {!board.connected && <button
+            onClick={() =>
+              void connectLinear().catch((e) =>
+                setError(
+                  e instanceof Error
+                    ? e.message
+                    : "Could not open Linear setup.",
+                ),
+              )
+            }
+          >
+            Connect Linear
+          </button>}
+          <button
+            disabled={busy || unsaved}
+            onClick={() => void run("pull").catch(() => {})}
+          >
+            ↓ Pull
+          </button>
+          <button
+            className="primary"
+            disabled={busy || unsaved || !board.connected}
+            onClick={() => void run("push").catch(() => {})}
+          >
+            ↑ Push{" "}
+            {board.issues.filter((i) => !i.sample && dirty(i)).length || ""}
+          </button>
+        </div>
+      </header>
+      {connectionsOpen && <ConnectionsPanel board={board} busy={busy} run={run} refresh={refresh}
+        close={() => setConnectionsOpen(false)} connect={() => void connectLinear().catch(e => setError(e.message))} />}
       {creating && (
         <form className="sub-actions" aria-label="New issue" onSubmit={(event) => {
           event.preventDefault();

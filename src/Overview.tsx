@@ -1,9 +1,18 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { type Editor, useValue } from "./legacyCanvas";
-import { overviewBounds, mapPoint, zoomCamera, dragCamera, MIN_ZOOM, MAX_ZOOM, type Camera, type Point } from "./overviewMath";
+import { overviewBounds, mapPoint, zoomCamera, dragCamera, type Camera, type Point } from "./overviewMath";
 import type { Bounds } from "./layout";
 export function Overview({editor}:{editor:Editor}) {
   const [open,setOpen]=useState(false);
+  const [dock,setDock]=useState<HTMLElement | null>(null);
+  useEffect(()=>{
+    const findDock=()=>setDock(editor.container.querySelector<HTMLElement>('#TD-PrimaryTools'));
+    findDock();
+    const observer=new MutationObserver(findDock);
+    observer.observe(editor.container,{childList:true,subtree:true});
+    return ()=>observer.disconnect();
+  },[editor]);
   const [dragging,setDragging]=useState(false);
   const [frozen,setFrozen]=useState<Bounds | null>(null);
   const svg=useRef<SVGSVGElement>(null);
@@ -12,7 +21,6 @@ export function Overview({editor}:{editor:Editor}) {
   const animation=useRef<number>();
   useValue("overview",()=>editor.getCamera(),[editor]);
   const viewport=editor.getViewportPageBounds();
-  const camera=editor.getCamera();
   const shapes=editor.getCurrentPageShapes().map(s=>editor.getShapePageBounds(s)).filter(b=>!!b);
   const frame=frozen ?? overviewBounds(shapes,viewport);
   const latest=useRef({frame,viewport}); latest.current={frame,viewport};
@@ -50,7 +58,8 @@ export function Overview({editor}:{editor:Editor}) {
     return mapPoint({x:event.clientX,y:event.clientY},{x:r.x,y:r.y,w:r.width,h:r.height},bounds);
   }
   function finish(){drag.current=null;setDragging(false);setFrozen(null);}
-  return <div className="overview" onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>
+  if(!dock)return null;
+  return createPortal(<div className="overview" onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>
     {open && <div className="overview-panel">
       <svg ref={svg} aria-label="Minimap: drag to pan, scroll to zoom" role="img" tabIndex={0}
         className={dragging ? "is-dragging" : ""} viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`}
@@ -80,13 +89,8 @@ export function Overview({editor}:{editor:Editor}) {
       </svg>
       <div className="overview-caption">Drag to pan · Scroll to zoom</div>
     </div>}
-    <div className="overview-dock" role="group" aria-label="Canvas navigation">
-      <button aria-label="Zoom out" title="Zoom out" disabled={camera.z<=MIN_ZOOM+0.0001} onClick={()=>zoom(editor.getCamera().z/1.25)}>−</button>
-      <button className="overview-percent" aria-label={`Zoom ${Math.round(camera.z*100)}%. Reset to 100%`} title="Reset to 100%" onClick={()=>zoom(1)}>{Math.round(camera.z*100)}%</button>
-      <button aria-label="Zoom in" title="Zoom in" disabled={camera.z>=MAX_ZOOM-0.0001} onClick={()=>zoom(editor.getCamera().z*1.25)}>+</button>
-      <span className="overview-divider"/>
-      <button aria-label="Fit all in view" title="Fit all in view" onClick={()=>{cancelAnimation();setFrozen(null);editor.zoomToFit();}}>⌗</button>
+    <div className="overview-dock">
       <button aria-label="Toggle minimap" title={open?"Hide minimap":"Show minimap"} aria-expanded={open} onClick={()=>setOpen(!open)}>▧</button>
     </div>
-  </div>;
+  </div>,dock);
 }
